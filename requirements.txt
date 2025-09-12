@@ -1,0 +1,44 @@
+# AI Foundry Agents API
+azure-ai-projects==1.1.0b3
+azure-identity==1.17.1
+
+# OpenAI Assistants API  
+openai==1.30.0
+httpx==0.27.0
+
+# OpenTelemetry Core
+opentelemetry-api==1.27.0
+opentelemetry-sdk==1.27.0
+opentelemetry-instrumentation==0.48b0
+
+# Azure Monitor Integration (Optional - for Application Insights)
+azure-monitor-opentelemetry==1.6.0
+azure-core-tracing-opentelemetry==1.0.0b11
+
+# OpenTelemetry Exporters
+opentelemetry-exporter-otlp==1.27.0
+
+# OpenTelemetry Instrumentations
+opentelemetry-instrumentation-requests==0.48b0
+opentelemetry-instrumentation-urllib3==0.48b0
+opentelemetry-instrumentation-logging==0.48b0
+
+# AI Agents Telemetry (Optional - for enhanced Agents API tracing)
+azure-ai-agents[telemetry]>=1.2.0b3
+
+# Testing and Utilities
+pytest==8.3.2
+pytest-asyncio==0.24.0
+pandas==2.2.2
+matplotlib==3.9.2
+seaborn==0.13.2
+tabulate==0.9.0
+
+# Environment and Configuration
+python-dotenv==1.0.0
+
+# Azure AI Search
+azure-search-documents==11.5.1
+
+# PDF Processing
+PyPDF2==3.0.1
