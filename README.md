@@ -5,9 +5,10 @@
 [![Azure](https://img.shields.io/badge/Azure-AI%20Foundry-blue)](https://azure.microsoft.com/en-us/products/ai-foundry/)
 [![OpenAI](https://img.shields.io/badge/Azure-OpenAI-green)](https://azure.microsoft.com/en-us/products/ai-services/openai-service/)
 
-A production-grade framework for comparing the performance of **Azure AI Foundry Agents API** vs **Azure OpenAI Assistants API** for Retrieval-Augmented Generation (RAG) scenarios with comprehensive timing analysis and AI-powered visualization.
+> **🚀 Production-Ready Azure AI API Benchmark Framework**  
+> Compare **Azure AI Foundry Agents API** vs **Azure OpenAI Assistants API** performance for RAG scenarios with comprehensive timing analysis and AI-powered visualization.
 
-## Overview
+A production-grade framework for comparing the performance of **Azure AI Foundry Agents API** vs **Azure OpenAI Assistants API** for Retrieval-Augmented Generation (RAG) scenarios with comprehensive timing analysis and AI-powered visualization.## Overview
 
 This framework provides apples-to-apples performance comparisons between:
 
