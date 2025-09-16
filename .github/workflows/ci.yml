@@ -1,0 +1,89 @@
+name: CI/CD Pipeline
+
+on:
+  push:
+    branches: [ main, develop ]
+  pull_request:
+    branches: [ main ]
+
+jobs:
+  code-quality:
+    runs-on: ubuntu-latest
+    strategy:
+      matrix:
+        python-version: [3.12, 3.13]
+
+    steps:
+    - uses: actions/checkout@v4
+    
+    - name: Set up Python ${{ matrix.python-version }}
+      uses: actions/setup-python@v4
+      with:
+        python-version: ${{ matrix.python-version }}
+    
+    - name: Install dependencies
+      run: |
+        python -m pip install --upgrade pip
+        pip install -r requirements.txt
+        pip install pylint vulture
+    
+    - name: Lint with pylint
+      run: |
+        pylint src/ telemetry/ --fail-under=9.0
+    
+    - name: Check for dead code with vulture
+      run: |
+        python -m vulture . --min-confidence 80 --exclude .venv
+    
+    - name: Check imports and basic syntax
+      run: |
+        python -c "import sys; sys.path.append('src'); import run_comparison"
+        python -c "import sys; sys.path.append('src'); import azure_foundry_agents_test"
+        python -c "import sys; sys.path.append('src'); import azure_openai_assistants_test"
+        python -c "import sys; sys.path.append('src'); import analysis_agent"
+        python -c "import sys; sys.path.append('telemetry'); import otel_config"
+
+  documentation:
+    runs-on: ubuntu-latest
+    
+    steps:
+    - uses: actions/checkout@v4
+    
+    - name: Install markdownlint
+      run: npm install -g markdownlint-cli
+    
+    - name: Lint Markdown files
+      run: |
+        markdownlint README.md docs/README.md CONTRIBUTING.md || true
+    
+    - name: Check required files exist
+      run: |
+        test -f README.md
+        test -f LICENSE
+        test -f requirements.txt
+        test -f .env.example
+        test -f .gitignore
+
+  security:
+    runs-on: ubuntu-latest
+    
+    steps:
+    - uses: actions/checkout@v4
+    
+    - name: Set up Python
+      uses: actions/setup-python@v4
+      with:
+        python-version: 3.12
+    
+    - name: Install security tools
+      run: |
+        python -m pip install --upgrade pip
+        pip install bandit safety
+    
+    - name: Run bandit security linter
+      run: |
+        bandit -r src/ telemetry/ -f json || true
+    
+    - name: Check dependencies for known vulnerabilities
+      run: |
+        safety check --json || true
