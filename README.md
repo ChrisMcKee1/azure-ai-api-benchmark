@@ -1,15 +1,20 @@
-# Azure AI Foundry vs OpenAI Assistants API Performance Comparison
+# Azure AI API Benchmark
 
-Production-grade performance comparison framework for Azure AI Foundry Agents API vs Azure OpenAI Assistants API with comprehensive RAG (Retrieval-Augmented Generation) support, unified OpenTelemetry instrumentation, and Azure Monitor integration.
+[![Python 3.12+](https://img.shields.io/badge/python-3.12+-blue.svg)](https://www.python.org/downloads/)
+[![License: MIT](https://img.shields.io/badge/License-MIT-yellow.svg)](https://opensource.org/licenses/MIT)
+[![Azure](https://img.shields.io/badge/Azure-AI%20Foundry-blue)](https://azure.microsoft.com/en-us/products/ai-foundry/)
+[![OpenAI](https://img.shields.io/badge/Azure-OpenAI-green)](https://azure.microsoft.com/en-us/products/ai-services/openai-service/)
+
+A production-grade framework for comparing the performance of **Azure AI Foundry Agents API** vs **Azure OpenAI Assistants API** for Retrieval-Augmented Generation (RAG) scenarios with comprehensive timing analysis and AI-powered visualization.
 
 ## Overview
 
 This framework provides apples-to-apples performance comparisons between:
 
-- **Azure AI Foundry Agents API** - Microsoft's latest conversational AI platform
-- **Azure OpenAI Assistants API** - OpenAI's assistant framework on Azure
+- **Azure AI Foundry Agents API** - Microsoft's latest conversational AI platform with built-in file_search capabilities
+- **Azure OpenAI Assistants API** - OpenAI's assistant framework on Azure with native file_search tools
 
-Both APIs support advanced RAG scenarios using either built-in vector stores or external Azure AI Search.
+Both APIs support advanced RAG scenarios using either built-in vector stores or external Azure AI Search, with comprehensive timing metrics to understand performance differences.
 
 ## Quick Start
 
@@ -37,10 +42,12 @@ Both APIs support advanced RAG scenarios using either built-in vector stores or 
 ## Key Features
 
 - **Multiple RAG Scenarios**: Built-in vector stores vs external Azure AI Search
-- **Unified Telemetry**: OpenTelemetry + Azure Monitor integration
-- **Production Patterns**: Manual polling, rate limiting, error handling
-- **Comprehensive Metrics**: Latency, throughput, citation quality
-- **Scenario Parity**: Equivalent test scenarios across both APIs
+- **Comprehensive Timing Metrics**: API Time vs Total Time measurements for precise performance analysis
+- **AI-Powered Visualization**: Azure AI Foundry Code Interpreter generates dynamic performance charts
+- **Unified Telemetry**: OpenTelemetry + Azure Monitor integration with standardized spans and metrics
+- **Production Patterns**: Manual polling, rate limiting, error handling, and resource cleanup
+- **Scenario Parity**: Equivalent test scenarios across both APIs with identical tool configurations
+- **Data Structure Consistency**: Standardized "results" key format for reliable analysis
 
 ## Configuration
 
@@ -48,18 +55,43 @@ See `.env.example` for all available environment variables. Key settings:
 
 | Variable | Description | Default |
 |----------|-------------|---------|
-| `AGENTS_VECTOR_STORE_BASELINE` | Use built-in file_search tool | `true` |
-| `ASSISTANTS_VECTOR_STORE_BASELINE` | Use built-in file_search tool | `true` |
-| `TEST_ITERATIONS` | Number of test iterations | `5` |
-| `AGENTS_MANUAL_POLLING` | Explicit polling vs shortcuts | `true` |
+| `AGENTS_VECTOR_STORE_BASELINE` | Use built-in file_search tool | `false` |
+| `ASSISTANTS_VECTOR_STORE_BASELINE` | Use built-in file_search tool | `false` |
+| `TEST_ITERATIONS` | Number of test iterations | `10` |
+| `AGENTS_MANUAL_POLLING` | Explicit polling vs shortcuts | `false` |
+| `ANALYSIS_AGENT_ENABLE` | Enable AI-powered chart generation | `true` |
+| `ANALYSIS_AGENT_MAX_CHARTS` | Limit chart generation count | `6` |
+
+## Performance Metrics Explained
+
+The framework measures two key timing metrics:
+
+- **API Time**: Pure API interaction (create thread → send message → poll until complete)
+- **Total Time**: End-to-end experience including context retrieval, message processing, and telemetry
+
+This distinction helps identify where performance differences occur - in the core API or in the surrounding infrastructure.
 
 ## Architecture
 
 - **`src/`**: Core test harnesses and comparison framework
+  - `run_comparison.py`: Main orchestrator with winner determination logic
+  - `azure_foundry_agents_test.py`: AI Foundry Agents API test harness
+  - `azure_openai_assistants_test.py`: Azure OpenAI Assistants API test harness  
+  - `analysis_agent.py`: AI-powered result analysis and chart generation
+- **`telemetry/`**: OpenTelemetry setup with performance metrics utilities
 - **`docs/`**: Detailed documentation and examples  
-- **`results/`**: Test outputs, metrics, and visualizations
+- **`results/`**: Test outputs, metrics, and AI-generated visualizations
 - **`.env`**: Your credentials (never committed)
 - **`.env.example`**: Template for configuration
+
+## Test Scenarios
+
+Both APIs support identical scenarios for fair comparison:
+
+1. **FILE_SEARCH_BASELINE**: Built-in file_search tools with vector store attachments
+2. **AZURE_AI_SEARCH_RAG**: External Azure AI Search retrieval with context injection
+
+Charts clearly distinguish between "Azure AI Foundry Agents API" and "Azure OpenAI Assistants API" for accurate analysis.
 
 ## Documentation
 
@@ -86,9 +118,11 @@ See `.env.example` for all available environment variables. Key settings:
 This is a production comparison framework. Ensure:
 
 - No credentials in code
-- Dead code analysis with Vulture
+- Dead code analysis with Vulture (no dead code at 80%+ confidence)
 - Environment variable validation
 - Comprehensive error handling
+- Both APIs use "results" key in data structures for consistency
+- Timing measurements preserve API Time vs Total Time distinction
 
 ---
 

@@ -283,13 +283,13 @@ class AzureOpenAIAssistantsTest:
 
     SCENARIOS TESTED:
     =================
-    
+
     1. Vector Store Baseline Scenario (file_search tool):
        - What: Assistants API with built-in file_search tool (documents pre-attached to vector store)
        - How: Uses assistant.tools=[{"type": "file_search"}] with vector_store attached
        - Unique: Tests the Assistants API's native file search capability with pre-indexed documents
        - Mode: ASSISTANTS_VECTOR_STORE_BASELINE=true
-       
+
     2. Azure AI Search RAG Scenario (external retrieval):
        - What: Assistants API with external Azure AI Search for document retrieval
        - How: Retrieves context using Azure AI Search hybrid search, then sends enriched prompt to assistant
@@ -386,6 +386,7 @@ class AzureOpenAIAssistantsTest:
                 # Create assistant
                 model_deployment = self.env_vars.get("ASSISTANTS_MODEL_DEPLOYMENT", "gpt-4o-mini")
 
+                # Configure assistant based on scenario mode
                 assistant_config = {
                     "model": model_deployment,
                     "name": "powerplatform-assistants-rag-test",
@@ -393,12 +394,21 @@ class AzureOpenAIAssistantsTest:
                     Use the provided context to answer questions accurately with proper citations."""
                 }
 
+                # Add file_search tool for vector store baseline scenario
+                if self.vector_store_mode:
+                    assistant_config["tools"] = [{"type": "file_search"}]
+                    logger.info("Assistant configured with file_search tool for vector store baseline")
+                else:
+                    logger.info("Assistant configured without file_search tool for Azure AI Search RAG scenario")
+
                 self.assistant = await self.client.beta.assistants.create(**assistant_config)
 
                 span.set_attribute("assistant.id", self.assistant.id)
                 span.set_attribute("assistant.model", model_deployment)
+                span.set_attribute("assistant.vector_store_mode", self.vector_store_mode)
+                span.set_attribute("assistant.has_file_search", self.vector_store_mode)
 
-                logger.info(f"OpenAI Assistants API initialized. Assistant ID: {self.assistant.id}")
+                logger.info(f"OpenAI Assistants API initialized. Assistant ID: {self.assistant.id}, Vector Store Mode: {self.vector_store_mode}")
                 return True
 
         except Exception as e:
@@ -408,7 +418,7 @@ class AzureOpenAIAssistantsTest:
     async def run_single_test(self, iteration: int) -> Dict[str, Any]:
         """
         Run a single test iteration using the configured scenario.
-        
+
         Delegates to scenario-specific methods based on ASSISTANTS_VECTOR_STORE_BASELINE flag.
         """
         if self.vector_store_mode:
@@ -419,7 +429,7 @@ class AzureOpenAIAssistantsTest:
     async def run_vector_store_baseline_test(self, iteration: int) -> Dict[str, Any]:
         """
         SCENARIO 1: Vector Store Baseline (file_search tool)
-        
+
         What: Tests Assistants API with built-in file_search tool
         How: Uses assistant.tools=[{"type": "file_search"}] with vector_store attached
         Unique: Native file search capability with pre-indexed documents
@@ -439,12 +449,6 @@ class AzureOpenAIAssistantsTest:
                 api_start = time.time()
 
                 thread = await self.client.beta.threads.create()
-
-                message = await self.client.beta.threads.messages.create(
-                    thread_id=thread.id,
-                    role="user",
-                    content=prompt
-                )
 
                 # Run with file_search tool (if assistant configured with it)
                 run = await self.client.beta.threads.runs.create(
@@ -516,7 +520,7 @@ class AzureOpenAIAssistantsTest:
     async def run_azure_ai_search_rag_test(self, iteration: int) -> Dict[str, Any]:
         """
         SCENARIO 2: Azure AI Search RAG (external retrieval)
-        
+
         What: Tests Assistants API with external Azure AI Search for document retrieval
         How: Retrieves context using Azure AI Search hybrid search, then sends enriched prompt
         Unique: External RAG pattern integration for dynamic document search
@@ -550,12 +554,6 @@ Please provide citations for your answer."""
                 api_start = time.time()
 
                 thread = await self.client.beta.threads.create()
-
-                message = await self.client.beta.threads.messages.create(
-                    thread_id=thread.id,
-                    role="user",
-                    content=enhanced_prompt
-                )
 
                 # Run without file_search tool (using external retrieval)
                 run = await self.client.beta.threads.runs.create(
@@ -627,7 +625,9 @@ Please provide citations for your answer."""
     def _extract_response_and_citations(self, messages) -> tuple[str, int]:
         """
         Helper method to extract response content and count citations.
-        
+
+        Uses consistent citation counting logic to match Foundry Agents test harness.
+
         Returns:
             tuple: (response_content, citation_count)
         """
@@ -643,29 +643,25 @@ Please provide citations for your answer."""
                     for content_block in msg.content:
                         if hasattr(content_block, 'text'):
                             message_content = content_block.text
-                            annotations = getattr(message_content, 'annotations', [])
-
-                            # Process content and count citations
                             processed_content = message_content.value
-                            citation_count += len(annotations)
-
-                            # Simple citation counting from content
-                            citation_count += processed_content.count('[') + processed_content.count('Source:')
-
                             response_content += processed_content
+
+        # Apply consistent citation counting logic (matches Foundry Agents test)
+        # Simple citation counting from content - same as azure_foundry_agents_test.py line ~550
+        citation_count = response_content.count('[') + response_content.count('Source:')
 
         return response_content, citation_count
 
     def _handle_test_error(self, iteration: int, scenario: str, error: Exception, start_time: float) -> Dict[str, Any]:
         """
         Helper method to handle test errors consistently.
-        
+
         Args:
             iteration: Test iteration number
             scenario: Scenario name being tested
             error: Exception that occurred
             start_time: Test start time for calculating total time
-            
+
         Returns:
             Dict: Error result dictionary
         """
@@ -694,11 +690,17 @@ Please provide citations for your answer."""
         # Determine current scenario
         scenario = "vector_store_baseline" if self.vector_store_mode else "azure_ai_search_rag"
         scenario_description = (
-            "Assistants API with file_search tool (vector store baseline)" 
-            if self.vector_store_mode 
+            "Assistants API with file_search tool (vector store baseline)"
+            if self.vector_store_mode
             else "Assistants API with Azure AI Search external retrieval"
         )
-        
+
+        print(f"🚀 AZURE OPENAI ASSISTANTS API - Starting {self.iterations} iterations")
+        print(f"📋 Active Scenario: {scenario}")
+        print(f"📝 Description: {scenario_description}")
+        print(f"⚙️  Configuration: manual_polling={self.manual_polling}, vector_store_mode={self.vector_store_mode}")
+        print("=" * 80)
+
         logger.info(f"Starting OpenAI Assistants API tests - {self.iterations} iterations")
         logger.info(f"Scenario: {scenario} - {scenario_description}")
 

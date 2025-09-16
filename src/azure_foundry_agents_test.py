@@ -265,7 +265,7 @@ class TestResults:
     average_total_time: float
     average_citations: float
     failures: List[str]
-    raw_data: List[Dict[str, Any]]
+    results: List[Dict[str, Any]]
     scenario: str = "UNKNOWN"
 
 
@@ -648,7 +648,7 @@ Please provide a comprehensive answer based on the context provided."""
             average_total_time=average_total_time,
             average_citations=average_citations,
             failures=failures,
-            raw_data=results,
+            results=results,
             scenario=scenario_name
         )
 
@@ -694,7 +694,7 @@ Please provide a comprehensive answer based on the context provided."""
                 "average_citations": results.average_citations,
                 "failures": results.failures
             },
-            "raw_data": results.raw_data
+            "results": results.results
         }
 
         with open(filename, 'w', encoding='utf-8') as f:

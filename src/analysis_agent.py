@@ -15,9 +15,6 @@ Key Changes vs Previous (deterministic) Implementation:
         4. Output a short textual insight summary (NOT raw data dump).
     - Added environment variable controls:
         * ANALYSIS_AGENT_ENABLE (default: true)
-        * ANALYSIS_AGENT_MAX_CHARTS (default: 6)
-        * ANALYSIS_AGENT_REQUIRE_PLAN (default: true) – instruct agent to
-          print a "PLAN:" section before executing code (helps traceability).
         * ANALYSIS_AGENT_MODEL_DEPLOYMENT – override model.
     - Added optional caller provided `instructions_override` for advanced use.
     - Supports multiple PNG outputs (downloads all discoverable charts).
@@ -53,17 +50,6 @@ RESULTS_DIR = PROJECT_ROOT / "results"
 RESULTS_DIR.mkdir(exist_ok=True)
 
 
-async def _poll_run(client, thread_id: str, run_id: str, poll_interval: float = 2.0, timeout: float = 300.0):
-    """Poll an agent run until completion or timeout."""
-    import time
-    start = time.time()
-    while True:
-        run = await client.runs.get(thread_id=thread_id, run_id=run_id)
-        if run.status not in ["queued", "in_progress", "cancelling"]:
-            return run
-        if time.time() - start > timeout:
-            raise TimeoutError("Analysis agent run timed out")
-        await asyncio.sleep(poll_interval)
 
 
 def _extract_file_ids_from_messages(messages) -> List[str]:
@@ -146,37 +132,6 @@ def _serialize_message(msg) -> Dict[str, Any]:
     return data
 
 
-def _build_flexible_instructions(max_charts: int, require_plan: bool) -> str:
-    """Construct a flexible, non-deterministic instruction block for the agent.
-
-    The agent is encouraged (not rigidly forced) to follow a plan → execute →
-    summarize cycle, producing up to `max_charts` PNG visualizations.
-    """
-    plan_clause = (
-        "FIRST output a short section starting with 'PLAN:' describing which visualizations you will create and why."
-        if require_plan else ""
-    )
-    return (
-        "You are an advanced data analysis agent. You are given 1 JSON file containing test harness performance "
-        "results comparing multiple API patterns (e.g., Agents API, Assistants API, RAG variants). "
-        f"{plan_clause} Then write Python code inside the code interpreter to:\n"
-        " - Load the JSON (detect dynamic structure safely).\n"
-        " - Normalize relevant metrics (success_rate, average_total_time / latency variants, citation counts, tokens, retries, error distributions, etc.).\n"
-        f" - Design up to {max_charts} clear, non-redundant charts that best illuminate performance trade-offs (e.g., bar, box, strip, timeline, stacked failure reasons).\n"
-        " - Prefer concise, information-dense layouts; avoid duplicating identical data in multiple forms.\n"
-        " - Name each output PNG: analysis_<slug>.png (lowercase, hyphen slugs).\n"
-        " - If metrics missing, skip gracefully (do NOT fail).\n"
-        " - Include at least one chart that conveys distribution/variance if timing arrays exist.\n"
-        " - After generating charts, output a short INSIGHTS section (bullets, max ~10) focusing on comparative findings, *not* raw values repetition.\n"
-        "Rules & Constraints:\n"
-        " - NEVER embed base64 image data in the reply.\n"
-        " - Use matplotlib and/or seaborn; install quietly if missing.\n"
-        " - Guard against division by zero and absent keys.\n"
-        " - Do not exceed the chart cap; merge related metrics where feasible.\n"
-        " - Avoid personally identifiable information.\n"
-        "Return just the narrative + confirmation the files were saved."
-    )
-
 
 def _detect_test_scenario(comparison: Dict[str, Any]) -> str:
     """Detect the test scenario from comparison data to create meaningful file names.
@@ -207,8 +162,8 @@ def _detect_test_scenario(comparison: Dict[str, Any]) -> str:
                 search_mode = "Vector Store RAG"
     
     # Check foundry_agents data for additional context
-    if has_foundry and "raw_data" in comparison["foundry_agents"]:
-        foundry_data = comparison["foundry_agents"]["raw_data"]
+    if has_foundry and "results" in comparison["foundry_agents"]:
+        foundry_data = comparison["foundry_agents"]["results"]
         if foundry_data and len(foundry_data) > 0:
             # Look for context_time to distinguish RAG patterns
             context_time = foundry_data[0].get("context_time", 0)
@@ -263,7 +218,7 @@ async def analyze_with_agent(
         logger.info("Analysis agent disabled via ANALYSIS_AGENT_ENABLE=false")
         return None
 
-    project_endpoint = os.getenv("AI_FOUNDRY_PROJECT_ENDPOINT") or os.getenv("PROJECT_ENDPOINT")
+    project_endpoint = os.getenv("AI_FOUNDRY_PROJECT_ENDPOINT")
     if not project_endpoint:
         logger.warning("Project endpoint missing; skipping remote analysis")
         return None
@@ -293,13 +248,8 @@ async def analyze_with_agent(
             or "gpt-4.1"  # Use the correct deployed model
         )
 
-        # Build instructions based on Microsoft Docs patterns
-        max_charts = int(os.getenv("ANALYSIS_AGENT_MAX_CHARTS", "6") or 6)
-        require_plan = os.getenv("ANALYSIS_AGENT_REQUIRE_PLAN", "true").lower() == "true"
-        
         # Detect test scenario from data to create meaningful file names
         test_scenario = _detect_test_scenario(comparison)
-        scenario_prefix = test_scenario.lower().replace(" ", "_").replace("-", "_")
         
         # Use comprehensive visualization instructions with clear scenario mapping
         instructions = instructions_override or (
@@ -307,21 +257,19 @@ async def analyze_with_agent(
             "The JSON contains API performance data comparing Azure AI Foundry Agents API vs Azure OpenAI Assistants API. "
             "CRITICAL: All file names must start with the scenario prefix to clearly identify what test was performed.\n\n"
             "**REQUIRED FILE NAMING CONVENTION:**\n"
-            f"- All PNG files MUST start with '{scenario_prefix}_' followed by descriptive names\n"
-            f"- Examples: '{scenario_prefix}_overall_comparison.png', '{scenario_prefix}_per_iteration_timing.png'\n"
             "- Use lowercase, underscores for spaces, be descriptive but concise\n\n"
             "**ANALYSIS TASKS:**\n"
             "1. Load and analyze the JSON data structure dynamically\n"
-            "2. Create comprehensive visualizations showing:\n"
-            f"   - **{scenario_prefix}_overall_comparison.png**: Bar chart comparing success rates, latencies, citations\n"
-            f"   - **{scenario_prefix}_per_iteration_timing.png**: Line/scatter plot showing response times per iteration\n"
-            f"   - **{scenario_prefix}_response_time_distribution.png**: Box plot showing variance and reliability\n"
-            f"   - **{scenario_prefix}_success_vs_failure.png**: Stacked bar chart of success/failure rates\n"
-            f"   - **{scenario_prefix}_citation_performance.png**: Citation counts and extraction rates\n"
-            "3. Use professional matplotlib/seaborn styling with clear titles mentioning the test scenario\n"
-            "4. Include chart titles that reference the specific RAG pattern being tested\n"
-            "5. Add statistical annotations (means, medians, 95th percentiles) where relevant\n"
-            "6. Handle missing data gracefully - skip charts if data unavailable but mention in summary\n\n"
+            "2. Include chart titles that reference the specific RAG pattern being tested\n"
+            "3. Add statistical annotations (means, medians, 95th percentiles) where relevant\n"
+            "4. Handle missing data gracefully - skip charts if data unavailable but mention in summary\n\n"
+            "**CRITICAL API LABELING REQUIREMENTS:**\n"
+            "- ALWAYS clearly label which data belongs to which API in ALL visualizations\n"
+            "- Use explicit labels: 'Azure AI Foundry Agents API' and 'Azure OpenAI Assistants API'\n"
+            "- In box plots, bar charts, etc., ensure x-axis labels or legends clearly distinguish the APIs\n"
+            "- Never use generic labels like 'API 1', 'API 2', 'Left', 'Right' - always use full API names\n"
+            "- Data mapping: 'foundry_agents' key = 'Azure AI Foundry Agents API', 'openai_assistants' key = 'Azure OpenAI Assistants API'\n"
+            "- Include API names in chart titles when comparing performance metrics\n\n"
             "**CHART FORMATTING REQUIREMENTS FOR READABILITY:**\n"
             "- Set figure size to (12, 8) minimum for readability: plt.figure(figsize=(12, 8))\n"
             "- Use font sizes: title=16, labels=14, ticks=12, annotations=10\n"
@@ -332,17 +280,20 @@ async def analyze_with_agent(
             "- Use contrasting colors and avoid overlapping text annotations\n"
             "- Position statistical annotations clearly without overlap\n"
             "- For box plots: space annotations vertically, use smaller fonts for stats\n"
-            "- Test all text positioning before saving charts\n\n"
+            "- Test all text positioning before saving charts\n"
+            "- **CRITICAL**: Always include clear x-axis labels showing full API names, not abbreviations\n\n"
             "**DATA INTERPRETATION:**\n"
             "- Look for 'vector_store_mode' field to distinguish RAG patterns\n"
             "- vector_store_mode=true means built-in file_search tool (vector store RAG)\n"
             "- vector_store_mode=false means Azure AI Search RAG\n"
             "- Include this context in chart titles and axis labels\n\n"
             "**FINAL REQUIREMENTS:**\n"
-            f"- EVERY PNG filename MUST start with '{scenario_prefix}_'\n"
-            "- Chart titles should include the test scenario name\n"
-            "- Provide insights summary focusing on which RAG approach performs better\n"
-            "- If both APIs use the same RAG pattern, focus on API performance differences\n"
+            "- Chart titles should include the test scenario name AND clearly identify both APIs being compared\n"
+            "- All axis labels must use full API names: 'Azure AI Foundry Agents API' vs 'Azure OpenAI Assistants API'\n"
+            "- Provide insights summary focusing on which API and RAG approach performs better\n"
+            "- If both APIs use the same RAG pattern, focus on API performance differences with clear attribution\n"
+            "- Example good chart title: 'Performance Comparison: Azure AI Foundry Agents API vs OpenAI Assistants API - Built-in File Search Tool'\n"
+            "- Example good x-axis labels: ['Azure AI Foundry\\nAgents API', 'Azure OpenAI\\nAssistants API']\n"
         )
 
         # Create agent with Code Interpreter tool (following Microsoft Docs pattern)
@@ -367,9 +318,9 @@ async def analyze_with_agent(
             role="user",
             content=(
                 f"Please analyze the uploaded JSON file (ID: {upload.id}) for the test scenario: {test_scenario}\n\n"
-                f"Create comprehensive visualizations with filenames starting with '{scenario_prefix}_' "
                 "that clearly show the performance comparison between the APIs for this specific RAG pattern. "
                 "Make sure to include the test scenario name in chart titles and provide insights about "
+                " Correlate any data that can help create a Optimized visualization to show the performance differences of both Assistance API versus AI foundries API"
                 "which approach performs better."
             ),
             attachments=[attachment],

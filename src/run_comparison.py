@@ -23,7 +23,6 @@ Requirements:
 
 import asyncio
 import json
-import time
 from datetime import datetime
 from typing import Dict, Any
 from pathlib import Path
@@ -87,22 +86,24 @@ async def run_comparison():
         # Convert TestResults dataclasses to dictionaries for JSON serialization
         def convert_test_results(results):
             if hasattr(results, '__dict__'):
-                # Handle the actual TestResults dataclass structure 
+                # Handle the actual TestResults dataclass structure
                 # Normalize success_rate to 0-100 range for consistent comparison
                 success_rate = results.success_rate
                 if success_rate <= 1.0:
                     # Convert decimal (0.0-1.0) to percentage (0-100)
                     success_rate = success_rate * 100
-                
+
                 return {
                     "success_rate": success_rate,
-                    "successful_tests": getattr(results, 'successful_tests', getattr(results, 'successful_requests', 0)),
-                    "total_tests": getattr(results, 'total_tests', getattr(results, 'total_requests', 0)),
+                    "successful_tests": getattr(results, 'successful_tests',
+                                               getattr(results, 'successful_requests', 0)),
+                    "total_tests": getattr(results, 'total_tests',
+                                          getattr(results, 'total_requests', 0)),
                     "average_api_time": results.average_api_time,
                     "average_total_time": results.average_total_time,
                     "average_citations": results.average_citations,
                     "failures": getattr(results, 'failures', []),
-                    "raw_data": getattr(results, 'raw_data', getattr(results, 'results', []))
+                    "results": getattr(results, 'raw_data', getattr(results, 'results', []))
                 }
             return results
 
@@ -115,7 +116,7 @@ async def run_comparison():
 
         # Save the combined results to the run directory
         results_file = run_dir / f"api_comparison_results_{timestamp}.json"
-        with open(results_file, 'w') as f:
+        with open(results_file, 'w', encoding='utf-8') as f:
             json.dump(comparison_data, f, indent=2)
         print(f"📁 Combined results saved: {results_file}")
 
@@ -206,13 +207,13 @@ def display_results(comparison: Dict[str, Any]):
     print("=" * 70)
 
     # Success rates
-    print(f"🤖 FOUNDRY AGENTS API:")
+    print("🤖 FOUNDRY AGENTS API:")
     print(f"   Success Rate: {summary['foundry_success_rate']:.1f}%")
     print(f"   Avg Latency: {summary['foundry_avg_latency']:.2f}s")
     print(f"   Avg Citations: {summary['foundry_avg_citations']:.1f}")
     print()
 
-    print(f"🎯 OPENAI ASSISTANTS API:")
+    print("🎯 OPENAI ASSISTANTS API:")
     print(f"   Success Rate: {summary['assistants_success_rate']:.1f}%")
     print(f"   Avg Latency: {summary['assistants_avg_latency']:.2f}s")
     print(f"   Avg Citations: {summary['assistants_avg_citations']:.1f}")
