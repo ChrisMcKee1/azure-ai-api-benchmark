@@ -254,15 +254,25 @@ async def analyze_with_agent(
         # Use comprehensive visualization instructions with clear scenario mapping
         instructions = instructions_override or (
             f"You are analyzing performance comparison data for: **{test_scenario}**\n\n"
-            "The JSON contains API performance data comparing Azure AI Foundry Agents API vs Azure OpenAI Assistants API. "
-            "CRITICAL: All file names must start with the scenario prefix to clearly identify what test was performed.\n\n"
-            "**REQUIRED FILE NAMING CONVENTION:**\n"
-            "- Use lowercase, underscores for spaces, be descriptive but concise\n\n"
+            "CRITICAL: This is a COMPARISON ANALYSIS between two APIs. You must create visualizations that show BOTH APIs.\n\n"
+            "The JSON contains API performance data comparing:\n"
+            "- 'foundry_agents' data = Azure AI Foundry Agents API\n"
+            "- 'openai_assistants' data = Azure OpenAI Assistants API\n\n"
+            "**REQUIRED COMPARATIVE VISUALIZATIONS:**\n"
+            "1. Create side-by-side bar charts comparing average metrics (API time, total time, citations)\n"
+            "2. Create box plots showing distribution of performance metrics for both APIs\n"
+            "3. Include success rate comparison charts\n"
+            "4. Show performance differences clearly with percentage improvements\n\n"
+            "**CRITICAL FILE NAMING CONVENTION:**\n"
+            "- Use descriptive names that include both API names\n"
+            "- Example: 'foundry_vs_assistants_api_performance_comparison.png'\n"
+            "- Example: 'api_timing_comparison_foundry_vs_assistants.png'\n\n"
             "**ANALYSIS TASKS:**\n"
             "1. Load and analyze the JSON data structure dynamically\n"
-            "2. Include chart titles that reference the specific RAG pattern being tested\n"
-            "3. Add statistical annotations (means, medians, 95th percentiles) where relevant\n"
-            "4. Handle missing data gracefully - skip charts if data unavailable but mention in summary\n\n"
+            "2. Extract metrics from BOTH 'foundry_agents' and 'openai_assistants' sections\n"
+            "3. Create charts that clearly show which API performs better\n"
+            "4. Include statistical annotations (means, medians, performance differences)\n"
+            "5. Handle missing data gracefully but ensure both APIs are represented\n\n"
             "**CRITICAL API LABELING REQUIREMENTS:**\n"
             "- ALWAYS clearly label which data belongs to which API in ALL visualizations\n"
             "- Use explicit labels: 'Azure AI Foundry Agents API' and 'Azure OpenAI Assistants API'\n"
@@ -292,8 +302,9 @@ async def analyze_with_agent(
             "- All axis labels must use full API names: 'Azure AI Foundry Agents API' vs 'Azure OpenAI Assistants API'\n"
             "- Provide insights summary focusing on which API and RAG approach performs better\n"
             "- If both APIs use the same RAG pattern, focus on API performance differences with clear attribution\n"
-            "- Example good chart title: 'Performance Comparison: Azure AI Foundry Agents API vs OpenAI Assistants API - Built-in File Search Tool'\n"
+            "- Example good chart title: 'Performance Comparison: Azure AI Foundry Agents API vs Azure OpenAI Assistants API - Built-in File Search Tool'\n"
             "- Example good x-axis labels: ['Azure AI Foundry\\nAgents API', 'Azure OpenAI\\nAssistants API']\n"
+            "- MUST create comparative charts showing both APIs, not individual API charts\n"
         )
 
         # Create agent with Code Interpreter tool (following Microsoft Docs pattern)
@@ -318,10 +329,18 @@ async def analyze_with_agent(
             role="user",
             content=(
                 f"Please analyze the uploaded JSON file (ID: {upload.id}) for the test scenario: {test_scenario}\n\n"
-                "that clearly show the performance comparison between the APIs for this specific RAG pattern. "
-                "Make sure to include the test scenario name in chart titles and provide insights about "
-                " Correlate any data that can help create a Optimized visualization to show the performance differences of both Assistance API versus AI foundries API"
-                "which approach performs better."
+                "This JSON contains comparison data for TWO APIs that must both be analyzed and visualized:\n"
+                "1. 'foundry_agents' data = Azure AI Foundry Agents API\n"
+                "2. 'openai_assistants' data = Azure OpenAI Assistants API\n\n"
+                "CRITICAL REQUIREMENTS:\n"
+                "- Create COMPARATIVE visualizations showing both APIs side-by-side\n"
+                "- Generate bar charts, box plots, or scatter plots comparing performance metrics\n"
+                "- Include metrics: API time, total time, citation count, success rate\n"
+                "- Use clear axis labels: 'Azure AI Foundry Agents API' vs 'Azure OpenAI Assistants API'\n"
+                "- Highlight which API performs better in each metric\n"
+                "- Create charts that clearly show the performance differences between both APIs\n"
+                "- Include the test scenario name in all chart titles\n"
+                "- Provide insights about which API and approach performs better overall"
             ),
             attachments=[attachment],
         )

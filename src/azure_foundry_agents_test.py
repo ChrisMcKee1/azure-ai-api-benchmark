@@ -34,6 +34,7 @@ from azure.ai.agents.models import (
     ThreadMessageOptions,
     FileSearchTool,
     AgentsNamedToolChoice,
+    FilePurpose,
 )
 
 # Azure Search imports
@@ -69,12 +70,12 @@ def load_environment_variables():
         env_path = Path('.env')
         if env_path.exists():
             load_dotenv(env_path)
-            print(f"✅ Loaded environment variables from {env_path}")
+            print(f"Loaded environment variables from {env_path}")
         else:
             load_dotenv()
-            print("✅ Loaded environment variables from .env file")
+            print("Loaded environment variables from .env file")
     except ImportError:
-        print("⚠️  python-dotenv not available, using system environment variables only")
+        print("python-dotenv not available, using system environment variables only")
 
 
 def get_env_vars():
@@ -270,7 +271,7 @@ class TestResults:
 
 
 class AzureFoundryAgentsTest:
-    """Azure AI Foundry Agents API test harness with multiple RAG scenarios
+    """Azure AI Foundry Agents API test harness with RAG scenarios
 
     TEST SCENARIOS:
     ==============
@@ -278,22 +279,12 @@ class AzureFoundryAgentsTest:
     1. FILE_SEARCH_BASELINE - Built-in file_search tool with vector store attachment
        - Uses agent's native file_search capability
        - Documents pre-uploaded and attached to vector store
-       - Most direct comparison to customer's file_search approach
-       - Activated by: USE_VECTOR_STORE_BASELINE=true
+       - Activated by: AGENTS_VECTOR_STORE_BASELINE=true
     
     2. AZURE_AI_SEARCH_RAG - External Azure AI Search for document retrieval
        - Custom retrieval using Azure AI Search hybrid search
-       - Documents indexed in external search service
        - Context injected into prompt before sending to agent
-       - Activated by: USE_VECTOR_STORE_BASELINE=false
-    
-    CONFIGURATION FLAGS:
-    ===================
-    - AGENTS_MANUAL_POLLING=true -> explicit thread/run polling loop (vs shortcut)
-    - USE_VECTOR_STORE_BASELINE=true -> FILE_SEARCH_BASELINE scenario
-    - AGENTS_POLL_INTERVAL_SECONDS (default 1) -> polling frequency
-    - AGENTS_RATE_LIMIT_RETRIES (default 2) -> retry attempts
-    - FORCE_FILE_SEARCH=true -> force agent to use file_search tool
+       - Activated by: AGENTS_VECTOR_STORE_BASELINE=false (default)
     """
 
     def __init__(self):
@@ -309,20 +300,21 @@ class AzureFoundryAgentsTest:
         self.client = None
         self.agent = None
         self.search_rag = None
+        self.uploaded_file = None
+        self.vector_store = None
 
-        # Test configuration
-        self.iteration_delay = float(os.getenv("TEST_ITERATION_DELAY_SECONDS", "2"))  # unified delay apples-to-apples
+        # Simple test configuration
         self.iterations = int(os.getenv('TEST_ITERATIONS', '10'))
         self.test_prompt = os.getenv(
             'TEST_PROMPT',
             'What are the key licensing considerations for Power Platform?'
         )
+        
+        # File path for vector store scenario
+        self.file_path = 'Power-Platform-Licensing-Guide-September-2025-PUB-V2.pdf'
 
-        # Parity flags for comparison symmetry
-        self.manual_polling = os.getenv("AGENTS_MANUAL_POLLING", "false").lower() == "true"
+        # Scenario configuration - simple boolean
         self.vector_store_mode = os.getenv("AGENTS_VECTOR_STORE_BASELINE", "false").lower() == "true"
-        self.poll_interval = float(os.getenv("AGENTS_POLL_INTERVAL_SECONDS", "1"))
-        self.retry_limit = int(os.getenv("AGENTS_RATE_LIMIT_RETRIES", "2"))
 
     async def initialize(self) -> bool:
         """Initialize Azure AI Foundry client and create agent"""
@@ -355,33 +347,62 @@ class AzureFoundryAgentsTest:
                 # Create agent with file_search tool
                 deployment_name = self.env_vars.get("AGENTS_MODEL_DEPLOYMENT", "gpt-4o-mini")
                 
-                # Create FileSearchTool without parameters initially
-                file_search_tool = FileSearchTool()
-                print("🔧 DEBUG: FileSearchTool created")
+                # Create FileSearchTool
+                if self.vector_store_mode:
+                    # Upload file and create vector store for FILE_SEARCH_BASELINE scenario
+                    logger.info("Vector store mode enabled - uploading file and creating vector store")
+                    
+                    # Check if file exists
+                    if not os.path.exists(self.file_path):
+                        raise FileNotFoundError(f"File not found: {self.file_path}")
+                    
+                    # Upload the file
+                    logger.info(f"Uploading file: {self.file_path}")
+                    self.uploaded_file = self.client.agents.files.upload_and_poll(
+                        file_path=self.file_path, 
+                        purpose=FilePurpose.AGENTS
+                    )
+                    logger.info(f"Uploaded file, file ID: {self.uploaded_file.id}")
+                    
+                    # Create vector store with the uploaded file
+                    logger.info("Creating vector store with uploaded file")
+                    self.vector_store = self.client.agents.vector_stores.create_and_poll(
+                        file_ids=[self.uploaded_file.id], 
+                        name="power-platform-vectorstore"
+                    )
+                    logger.info(f"Created vector store, vector store ID: {self.vector_store.id}")
+                    
+                    # Create FileSearchTool with vector store
+                    file_search_tool = FileSearchTool(vector_store_ids=[self.vector_store.id])
+                else:
+                    # Create FileSearchTool without vector store for AZURE_AI_SEARCH_RAG scenario
+                    file_search_tool = FileSearchTool()
+                
+                logger.info("FileSearchTool created successfully")
 
                 # Create agent with correct tool structure
-                print("🔧 DEBUG: About to create agent...")
+                logger.info("Creating agent...")
                 agent = self.client.agents.create_agent(
                     model=deployment_name,
                     name="RAG Test Agent",
-                    instructions="You are a helpful assistant with access to relevant documents. Use the file_search tool to find relevant information to answer questions.",
+                    instructions="You are a helpful assistant with access to relevant documents. Use the file_search tool to find relevant information to answer questions about Power Platform licensing and features.",
                     tools=file_search_tool.definitions,
                     tool_resources=file_search_tool.resources
                 )
-                print(f"🔧 DEBUG: Agent creation completed")
+                logger.info(f"Agent creation completed, Agent ID: {agent.id}")
                 
                 # Store the agent
                 self.agent = agent
-                print(f"🔧 DEBUG: Agent stored: {self.agent.id}")
 
                 span.set_attribute("test.agent_id", self.agent.id)
-                print("🔧 DEBUG: span.set_attribute(agent_id) completed")
-                span.set_attribute("test.manual_polling", self.manual_polling)
-                print("🔧 DEBUG: span.set_attribute(manual_polling) completed")
                 span.set_attribute("test.vector_store_mode", self.vector_store_mode)
-                print("🔧 DEBUG: span.set_attribute(vector_store_mode) completed")
+                if self.vector_store_mode and self.vector_store:
+                    span.set_attribute("test.vector_store_id", self.vector_store.id)
+                    span.set_attribute("test.uploaded_file_id", self.uploaded_file.id)
 
-                logger.info(f"Foundry Agents API initialized (manual_polling={self.manual_polling}, vector_store_mode={self.vector_store_mode}). Agent ID: {self.agent.id}")
+                logger.info(f"Foundry Agents API initialized (vector_store_mode={self.vector_store_mode}). Agent ID: {self.agent.id}")
+                if self.vector_store_mode:
+                    logger.info(f"Vector store created with file: {self.file_path} (ID: {self.vector_store.id})")
                 
                 return True
 
@@ -389,63 +410,10 @@ class AzureFoundryAgentsTest:
             logger.error(f"Failed to initialize Foundry Agents API: {e}")
             return False
 
-    def get_current_scenario_name(self) -> str:
-        """Get the name of the current test scenario"""
-        if self.vector_store_mode:
-            return "FILE_SEARCH_BASELINE"
-        else:
-            return "AZURE_AI_SEARCH_RAG"
-    
-    def get_scenario_description(self) -> str:
-        """Get detailed description of current scenario"""
-        if self.vector_store_mode:
-            return ("FILE_SEARCH_BASELINE: Built-in file_search tool with vector store attachment. "
-                   "Documents pre-uploaded and attached to agent's vector store. "
-                   "Agent uses native file_search capability for document retrieval.")
-        else:
-            return ("AZURE_AI_SEARCH_RAG: External Azure AI Search for document retrieval. "
-                   "Custom retrieval using Azure AI Search hybrid search. "
-                   "Context injected into prompt before sending to agent.")
-
-    async def run_file_search_baseline_test(self, iteration: int) -> Dict[str, Any]:
-        """
-        FILE_SEARCH_BASELINE Test Scenario
-        ==================================
-        
-        What it tests: Built-in file_search tool with vector store attachment
-        How it works: Uses agent's native file_search capability with pre-uploaded documents
-        What makes it unique: Direct file_search tool usage, no custom retrieval logic
-        
-        This scenario most closely mirrors the customer's original approach using 
-        the file_search tool with documents attached to a vector store.
-        """
-        return await self._run_single_test_internal(iteration, "FILE_SEARCH_BASELINE")
-    
-    async def run_azure_ai_search_rag_test(self, iteration: int) -> Dict[str, Any]:
-        """
-        AZURE_AI_SEARCH_RAG Test Scenario  
-        =================================
-        
-        What it tests: External Azure AI Search for document retrieval
-        How it works: Custom retrieval using Azure AI Search hybrid search + context injection
-        What makes it unique: External search service, custom prompt enhancement
-        
-        This scenario demonstrates how to use external Azure AI Search for RAG
-        instead of relying on built-in vector store attachments.
-        """
-        return await self._run_single_test_internal(iteration, "AZURE_AI_SEARCH_RAG")
-
     async def run_single_test(self, iteration: int) -> Dict[str, Any]:
-        """
-        Run a single test iteration for the configured scenario
-        
-        Delegates to the appropriate scenario-specific test method based on
-        the USE_VECTOR_STORE_BASELINE environment variable.
-        """
-        if self.vector_store_mode:
-            return await self.run_file_search_baseline_test(iteration)
-        else:
-            return await self.run_azure_ai_search_rag_test(iteration)
+        """Run a single test iteration for the configured scenario"""
+        scenario_name = "FILE_SEARCH_BASELINE" if self.vector_store_mode else "AZURE_AI_SEARCH_RAG"
+        return await self._run_single_test_internal(iteration, scenario_name)
 
     async def _run_single_test_internal(self, iteration: int, scenario_name: str) -> Dict[str, Any]:
         """Internal test execution for any scenario"""
@@ -482,62 +450,45 @@ Please provide a comprehensive answer based on the context provided."""
                 else:
                     enhanced_prompt = self.test_prompt
 
-                api_start = time.time()
-                retries = 0
                 run = None
                 thread_id = None
 
-                if self.manual_polling:
-                    # Explicit thread + message + run + polling loop (true apples-to-apples comparison)
-                    thread_options = AgentThreadCreationOptions(
-                        messages=[
-                            ThreadMessageOptions(role="user", content=enhanced_prompt)
-                        ]
-                    )
-                    thread = self.client.agents.threads.create(
-                        messages=thread_options.messages,
-                        tool_resources=thread_options.tool_resources,
-                        metadata=thread_options.metadata
-                    )
-                    thread_id = thread.id
+                # Create thread before timing (setup phase)
+                thread = self.client.agents.threads.create()
 
-                    tool_choice = None
-                    force_file_search = os.getenv("FORCE_FILE_SEARCH", "false").lower() == "true"
-                    if force_file_search:
-                        tool_choice = AgentsNamedToolChoice(type="file_search")
+                # Send message to the thread before timing (setup phase)
+                self.client.agents.messages.create(
+                    thread_id=thread.id,
+                    role="user",
+                    content=enhanced_prompt
+                )
 
-                    while True:
-                        try:
-                            run = self.client.agents.runs.create(
-                                thread_id=thread_id,
-                                agent_id=self.agent.id,
-                                tool_choice=tool_choice if tool_choice else None,
-                            )
-                            break
-                        except Exception as rex:
-                            if ("rate limit" in str(rex).lower() or "429" in str(rex)) and retries < self.retry_limit:
-                                retries += 1
-                                await asyncio.sleep(5 * retries)
-                                continue
-                            raise
+                # Start timing for API execution
+                api_start = time.time()
 
-                    # Poll loop
-                    while run.status in ["queued", "in_progress", "cancelling"]:
-                        await asyncio.sleep(self.poll_interval)
-                        run = self.client.agents.runs.get(
-                            thread_id=thread_id,
-                            run_id=run.id
-                        )
-                else:
-                    # Original shortcut path (implicit polling)
-                    thread_options = AgentThreadCreationOptions(
-                        messages=[ThreadMessageOptions(role="user", content=enhanced_prompt)]
-                    )
-                    run = self.client.agents.create_thread_and_process_run(
+                # Create run with file_search tool if in vector store mode
+                if self.vector_store_mode:
+                    tool_choice = AgentsNamedToolChoice(type="file_search")
+                    run = self.client.agents.runs.create(
+                        thread_id=thread.id,
                         agent_id=self.agent.id,
-                        thread=thread_options
+                        tool_choice=tool_choice
                     )
-                    thread_id = run.thread_id
+                else:
+                    run = self.client.agents.runs.create(
+                        thread_id=thread.id,
+                        agent_id=self.agent.id
+                    )
+
+                # Poll until completion
+                while run.status in ["queued", "in_progress"]:
+                    time.sleep(1)  # Simple 1-second polling
+                    run = self.client.agents.runs.get(
+                        thread_id=thread.id,
+                        run_id=run.id
+                    )
+                
+                thread_id = thread.id
 
                 api_time = time.time() - api_start
 
@@ -548,18 +499,30 @@ Please provide a comprehensive answer based on the context provided."""
                 total_time = time.time() - start_time
                 round_trip_time = total_time  # explicit naming for parity with customer CHAT TIMER
 
-                # Extract response content
+                # Extract response content using official Azure AI Agents SDK properties
                 response_content = ""
                 citation_count = 0
 
-                # Iterate directly over ItemPaged object (no .data property)
-                for msg in messages:
-                    if msg.role == "assistant":
-                        for content in msg.content:
-                            if hasattr(content, 'text'):
-                                response_content = content.text.value
-                                # Simple citation counting
-                                citation_count = response_content.count('[') + response_content.count('Source:')
+                try:
+                    # Use the official SDK helper properties
+                    for msg in messages:
+                        if msg.role == "assistant":
+                            # Use the text_messages helper property from the SDK
+                            if msg.text_messages:
+                                for text_msg in msg.text_messages:
+                                    response_content += text_msg.text.value
+                            
+                            # Use the file_citation_annotations helper property for accurate citation counting
+                            # This counts citations specifically from the file_search tool
+                            citation_count += len(msg.file_citation_annotations)
+                            
+                            # Break after first assistant message (most recent response)
+                            if response_content:
+                                break
+
+                except Exception as e:
+                    logger.error(f"Error extracting message content: {e}")
+                    response_content = "Error extracting response content"
 
                 # Record metrics
                 self.telemetry.api_latency.record(api_time, {"api": "foundry_agents"})
@@ -581,7 +544,7 @@ Please provide a comprehensive answer based on the context provided."""
                     "citation_count": citation_count,
                     "response_content": response_content,
                     "iteration": iteration,
-                    "retries": retries,
+                    "retries": 0,
                     "scenario": scenario_name
                 }
 
@@ -611,22 +574,16 @@ Please provide a comprehensive answer based on the context provided."""
 
     async def run_tests(self) -> TestResults:
         """Run all test iterations for the configured scenario"""
-        scenario_name = self.get_current_scenario_name()
-        scenario_desc = self.get_scenario_description()
+        scenario_name = "FILE_SEARCH_BASELINE" if self.vector_store_mode else "AZURE_AI_SEARCH_RAG"
         
         logger.info(f"Starting Foundry Agents API tests - {self.iterations} iterations")
-        logger.info(f"Test Scenario: {scenario_name}")
-        logger.info(f"Description: {scenario_desc}")
+        logger.info(f"Scenario: {scenario_name}")
 
         results = []
         for i in range(self.iterations):
             logger.info(f"Running iteration {i+1}/{self.iterations} ({scenario_name})")
             result = await self.run_single_test(i+1)
             results.append(result)
-
-            # Brief delay between iterations
-            if i < self.iterations - 1:
-                await asyncio.sleep(self.iteration_delay)
 
         # Calculate aggregate metrics
         successful_results = [r for r in results if r["success"]]
@@ -659,7 +616,21 @@ Please provide a comprehensive answer based on the context provided."""
                 self.client.agents.delete_agent(self.agent.id)
                 logger.info(f"Agent {self.agent.id} deleted")
         except Exception as e:
-            logger.error(f"Error during cleanup: {e}")
+            logger.error(f"Error during agent cleanup: {e}")
+
+        try:
+            if self.vector_store_mode and self.vector_store and self.client:
+                self.client.agents.vector_stores.delete(self.vector_store.id)
+                logger.info(f"Vector store {self.vector_store.id} deleted")
+        except Exception as e:
+            logger.error(f"Error during vector store cleanup: {e}")
+            
+        try:
+            if self.vector_store_mode and self.uploaded_file and self.client:
+                self.client.agents.files.delete(file_id=self.uploaded_file.id)
+                logger.info(f"Uploaded file {self.uploaded_file.id} deleted")
+        except Exception as e:
+            logger.error(f"Error during file cleanup: {e}")
 
         try:
             if self.telemetry:
@@ -667,23 +638,29 @@ Please provide a comprehensive answer based on the context provided."""
         except Exception as e:
             logger.error(f"Error closing telemetry: {e}")
 
-    def save_results(self, results: TestResults, filename: str = None) -> str:
-        """Save results to JSON file"""
-        if filename is None:
-            timestamp = datetime.now().strftime("%Y%m%d_%H%M%S")
-            filename = f"foundry_agents_results_{timestamp}.json"
+    def save_results(self, results: TestResults, run_dir: str = None) -> str:
+        """Save results to JSON file in proper directory structure"""
+        timestamp = datetime.now().strftime("%Y%m%d_%H%M%S")
+        
+        if run_dir:
+            # Use provided directory (from comparison framework)
+            filename = Path(run_dir) / f"foundry_agents_results_{timestamp}.json"
+        else:
+            # Create results directory structure for standalone runs
+            project_root = Path(__file__).parent.parent
+            results_dir = project_root / "results"
+            run_dir = results_dir / f"run_{timestamp}"
+            run_dir.mkdir(parents=True, exist_ok=True)
+            filename = run_dir / f"foundry_agents_results_{timestamp}.json"
 
         # Prepare results for JSON serialization
         results_dict = {
             "test_metadata": {
                 "timestamp": datetime.now().isoformat(),
                 "iterations": self.iterations,
-                "manual_polling": self.manual_polling,
                 "vector_store_mode": self.vector_store_mode,
-                "poll_interval": self.poll_interval,
                 "test_prompt": self.test_prompt,
-                "scenario": results.scenario,
-                "scenario_description": self.get_scenario_description()
+                "scenario": results.scenario
             },
             "summary": {
                 "success_rate": results.success_rate,
@@ -700,7 +677,7 @@ Please provide a comprehensive answer based on the context provided."""
         with open(filename, 'w', encoding='utf-8') as f:
             json.dump(results_dict, f, indent=2, ensure_ascii=False)
 
-        return filename
+        return str(filename)
 
 
 # =============================================================================
@@ -709,27 +686,27 @@ Please provide a comprehensive answer based on the context provided."""
 
 async def main():
     """Main execution function"""
-    print("🤖 AZURE AI FOUNDRY AGENTS API RAG TEST")
+    print("AZURE AI FOUNDRY AGENTS API RAG TEST")
     print("=" * 50)
     
     tester = AzureFoundryAgentsTest()
     
     if not await tester.initialize():
-        print("❌ Failed to initialize Foundry Agents API")
+        print("Failed to initialize Foundry Agents API")
         return False
     
     try:
         results = await tester.run_tests()
         
-        # Save results
+        # Save results only when running standalone (not when called from run_comparison.py)
         filename = tester.save_results(results)
         
         # Print summary
-        print("\n📊 TEST RESULTS:")
+        print("\nTEST RESULTS:")
         print(f"   Success Rate: {results.success_rate:.1%}")
         print(f"   Avg API Time: {results.average_api_time:.2f}s")
         print(f"   Avg Citations: {results.average_citations:.1f}")
-        print(f"📁 Results saved to: {filename}")
+        print(f"Results saved to: {filename}")
         
         return True
         
@@ -743,9 +720,9 @@ if __name__ == "__main__":
         if not success:
             sys.exit(1)
     except KeyboardInterrupt:
-        print("\n⚠️ Test interrupted by user")
+        print("\nTest interrupted by user")
         sys.exit(1)
     except Exception as e:
-        print(f"❌ Unexpected error: {e}")
+        print(f"Unexpected error: {e}")
         logger.error(f"Unexpected error: {e}", exc_info=True)
         sys.exit(1)

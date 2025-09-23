@@ -1,0 +1,117 @@
+{
+  "timestamp": "2025-09-22T21:44:05.480984",
+  "foundry_agents": {
+    "success_rate": 100.0,
+    "successful_tests": 3,
+    "total_tests": 3,
+    "average_api_time": 12.182126681009928,
+    "average_total_time": 12.912318468093872,
+    "average_citations": 2.0,
+    "failures": [],
+    "results": [
+      {
+        "success": true,
+        "api_time": 14.145935773849487,
+        "total_time": 14.923407554626465,
+        "round_trip_time": 14.923407554626465,
+        "ui_response_time": 0.0001227855682373047,
+        "context_time": 0.0,
+        "citation_count": 5,
+        "response_content": "The key licensing considerations for Power Platform are as follows:\n\n1. Licensing Models:\n   - Power Platform products are licensed by User Subscription Licenses (User SLs), per bot, per tenant, and capacity add-ons per tenant. The license types vary by product.\n   - There are subscription licenses, subscription add-on licenses, and pay-as-you-go meters available to license users, bots, capacity, and more.\n\n2. Power Platform Products Licensing:\n   - Power Apps: Available as Power Apps Premium (per user, unlimited apps and websites access) and Power Apps per app (per user, per app licensing).\n   - Power Automate: Licenses include Power Automate Premium, Power Automate Process, Power Automate Hosted Process, Power Automate Process Mining, Power Automate per user, and Power Automate per flow.\n   - Power Pages: Licensing for Authenticated users and Anonymous users.\n   \n3. Add-on Licenses:\n   - Power Automate unattended RPA add-on\n   - AI Builder capacity add-on\n   - Dataverse Database, File, and Log capacity add-ons\n   - Power Platform Requests add-on\n\n4. Licensing Rights:\n   - Limited Power Platform use rights are included with select Dynamics 365, Microsoft/Office 365, and Windows licenses, allowing users to create apps and flows based on Microsoft 365 data.\n   - Users or devices that access Power Apps, Power Automate, and Power Pages apps directly or indirectly must be properly licensed.\n   - Multiplexing (connection pooling or indirect access) does not reduce the number of licenses required.\n\n5. Purchase Channels:\n   - Licenses can be purchased from Microsoft Partners, Microsoft Sales, or Microsoft Online, offering flexible subscription lengths and support models.\n\n6. Licensing for External Users:\n   - External users (non-employees, contractors working limited hours offsite) must be appropriately licensed.\n   - Licensing suitable for external users might include Power Platform User SLs, Power Pages Authenticated or Anonymous licenses, and Power Automate per flow or per process licenses.\n   \n7. Licensing for AI Builder:\n   - Licensed on a monthly capacity basis using service credits.\n   - Requires prerequisite Power Apps or Power Automate licenses.\n\n8. Recommended Offers:\n   - Power Apps Premium is recommended for businesses needing unlimited apps/websites access at $20/user/month (discounted to $12/user/month with >2000 licenses).\n   - Power Apps per app licenses are suitable for users running a limited number of applications.\n\n9. Licensing Environment:\n   - Some licenses are per environment (e.g., a bot license per environment).\n   - Dataverse capacity is pooled at the tenant level with options to purchase additional capacity.\n\n10. Governance:\n    - Managed Environments provide admin and governance capabilities at scale, which also require licensing.\n\nThese considerations ensure proper compliance and optimal use of Power Platform capabilities, balancing between per user, per app, and capacity-based licensing options to fit various business needs.\n\nFor detailed specifics on each license type and the full scope of licensing rules and offerings, refer to the Power Platform Licensing Guide September 2025\u30104:0\u2020Power-Platform-Licensing-Guide-September-2025-PUB-V2.pdf\u3011\u30104:16\u2020Power-Platform-Licensing-Guide-September-2025-PUB-V2.pdf\u3011\u30104:9\u2020Power-Platform-Licensing-Guide-September-2025-PUB-V2.pdf\u3011\u30104:14\u2020Power-Platform-Licensing-Guide-September-2025-PUB-V2.pdf\u3011\u30104:17\u2020Power-Platform-Licensing-Guide-September-2025-PUB-V2.pdf\u3011.",
+        "iteration": 1,
+        "retries": 0,
+        "scenario": "FILE_SEARCH_BASELINE"
+      },
+      {
+        "success": true,
+        "api_time": 11.311022281646729,
+        "total_time": 12.083247900009155,
+        "round_trip_time": 12.083247900009155,
+        "ui_response_time": 0.00017523765563964844,
+        "context_time": 0.0,
+        "citation_count": 1,
+        "response_content": "Key licensing considerations for Microsoft Power Platform include the following:\n\n1. Licensing Scope and Requirements:\n   - Any user or device that inputs, queries, views, or otherwise accesses Power Apps, Power Automate, and Power Pages must be properly licensed.\n   - Licenses are required per user, per bot, per tenant, or as capacity add-ons per tenant, depending on the product and usage scenario.\n   - Users may need multiple licenses if accessing multiple environments or applications.\n   - Multiplexing (indirect access through pooling or rerouting) does not reduce license requirements; every end user or device must be licensed appropriately.\n\n2. Licensing Models:\n   - Power Platform products can be licensed via subscription licenses, subscription add-on licenses, and pay-as-you-go meters.\n   - Subscription licenses include:\n     - Power Apps (Premium, per app licenses)\n     - Power Automate (Premium, Process, Hosted Process, Process Mining, per user, per flow)\n     - Power Pages (Authenticated users, Anonymous users)\n   - Add-on licenses cover additional capacity or capabilities such as AI Builder, unattended RPA, Dataverse capacity, and request add-ons.\n   - Pay-as-you-go meters allow for flexible, usage-based licensing.\n\n3. License Types and Use Rights:\n   - Power Apps Premium allows licensed users to run unlimited custom applications and access unlimited Power Pages websites.\n   - Power Apps per app licenses allow users to run a single app or access a single Power Pages website in a specified environment.\n   - Power Automate Premium offers automation of modern and legacy applications via cloud and attended robotic process automations.\n   - Power Automate Process licenses unattended, autonomous bots or critical processes.\n   - Limited Power Platform use rights are included with select Dynamics 365, Microsoft 365, Office 365, and Windows licenses.\n   - External users require appropriate licensing for accessing services and data.\n\n4. Capacity and Governance:\n   - Dataverse capacity (database, file, and log) is pooled at the tenant level and additional capacity can be purchased as add-ons.\n   - AI Builder capacity is licensed on a monthly base via capacity add-ons, measured in service credits.\n   - Managed Environments provide admin and governance capabilities at scale and have specific licensing implications.\n\n5. Purchasing Channels:\n   - Licenses can be purchased via Microsoft Partners (customized support), Microsoft Sales (enterprise-wide support), or Microsoft Online (self-managed).\n   - Subscription terms can vary including monthly, annual, or multi-year billing.\n\n6. Compliance and Updates:\n   - Licensing requirements and offerings can change; it is recommended to consult the latest licensing guide and Microsoft account representatives.\n   - Microsoft enforces licensing compliance rules, including against multiplexing to ensure customers license actual usage correctly.\n\nThese key points provide a guideline to understand the structure, types, and practical considerations when licensing Microsoft Power Platform products and related services.\n\nFor detailed up-to-date information and specific licensing scenarios, consulting the official Microsoft Power Platform Licensing Guide is recommended.\n\nReferences:\n- Power Platform Licensing Guide, September 2025, including sections on product licensing, recommended offers, and additional licensing considerations \u30104:0\u2020Power-Platform-Licensing-Guide-September-2025-PUB-V2.pdf\u3011 ",
+        "iteration": 2,
+        "retries": 0,
+        "scenario": "FILE_SEARCH_BASELINE"
+      },
+      {
+        "success": true,
+        "api_time": 11.08942198753357,
+        "total_time": 11.730299949645996,
+        "round_trip_time": 11.730299949645996,
+        "ui_response_time": 0.00011396408081054688,
+        "context_time": 0.0,
+        "citation_count": 0,
+        "response_content": "The key licensing considerations for Microsoft Power Platform include the following aspects:\n\n1. Licensing Models and Products:\n   - Power Platform licensing covers Power Apps, Power Automate, Power Pages, and Power Platform add-ons.\n   - Licenses are available as subscription licenses, subscription add-ons, and pay-as-you-go meters.\n   - Licensing schemes vary by product and can be per user, per app, per bot, per tenant, or capacity-based.\n\n2. Product Licensing:\n   - Power Apps licensing includes Power Apps Premium (per user), Power Apps per app (per user, per app), and pay-as-you-go options.\n   - Power Automate has multiple licenses such as Power Automate Premium (per user), Power Automate Process, per flow, unattended RPA add-on, and others.\n   - Power Pages licensing includes options for authenticated and anonymous users, priced per user packs.\n   - AI Builder, Dataverse, and Managed Environments have their respective capacity and add-on licenses.\n\n3. Included Rights:\n   - Select Dynamics 365, Microsoft 365/Office 365, and Windows licenses include limited Power Platform use rights, allowing creation of apps and flows based on Microsoft 365 data.\n   - These limited rights usually cover standard connectors and basic functionality.\n\n4. Capacity and Add-ons:\n   - Capacity for Dataverse Database, Files, and Logs are pooled at the tenant level and can be augmented via add-ons.\n   - AI Builder service uses capacity add-ons measured in service credits.\n   - Power Platform Requests and other capacity-based add-ons are available to enhance functionality.\n\n5. Licensing Requirements:\n   - Any user or device that inputs data into, queries, views data from, or accesses Power Platform apps and services must be appropriately licensed.\n   - Multiplexing rules do not reduce license requirements; indirect access still requires licenses for the underlying users or devices.\n   - External users accessing Power Platform services must have appropriate licenses such as Power Platform User SL, Power Pages capacity licenses, or limited rights with Dynamics 365/Office 365 licenses.\n\n6. Purchasing Options:\n   - Power Platform products can be purchased via Microsoft Partners, Microsoft Sales, or Microsoft Online.\n   - Subscription lengths are flexible, including monthly, annual, and multi-year options.\n   - Different purchasing channels offer varying levels of customer support and implementation assistance.\n\n7. Licensing for Usage:\n   - Power Apps Premium licenses users to run unlimited apps and access unlimited Power Pages.\n   - Power Apps per app licenses individual users for single app or website use; licenses are stackable for multiple apps or environments.\n   - Power Automate premium licenses and add-ons enable automation workflows, process mining, and unattended RPA.\n   \n8. Managed Environments:\n   - Admin and governance capabilities for Power Platform at scale are included in managed environment licensing.\n\n9. Pricing:\n   - Pricing is generally per user per month, billed annually, with discounts for volume licensing.\n   - Additional capacity and add-ons are priced separately.\n\n10. Additional Considerations:\n    - Licensing guides are updated regularly; always refer to the latest guide.\n    - Consult Microsoft or certified partners for specific licensing scenarios.\n    - Legal terms in licensing agreements override informational guides.\n\nThese points summarize the key licensing considerations to keep in mind when planning or managing Power Platform licenses to ensure compliance and optimize costs.\n\nFor detailed licensing structures, user counts, capacities, and specific product offers, you can refer to the official Power Platform Licensing Guide, September 2025 edition    .",
+        "iteration": 3,
+        "retries": 0,
+        "scenario": "FILE_SEARCH_BASELINE"
+      }
+    ]
+  },
+  "openai_assistants": {
+    "api_name": "Azure OpenAI Assistants API",
+    "scenario": "vector_store_baseline",
+    "scenario_description": "Assistants API with file_search tool (vector store baseline)",
+    "total_requests": 3,
+    "successful_requests": 3,
+    "success_rate": 100.0,
+    "average_api_time": 15.60049843788147,
+    "average_total_time": 16.91020170847575,
+    "average_citations": 3.0,
+    "results": [
+      {
+        "iteration": 1,
+        "scenario": "vector_store_baseline",
+        "scenario_description": "Assistants API with file_search tool (vector store baseline)",
+        "success": true,
+        "api_time": 20.355812788009644,
+        "total_time": 22.33328866958618,
+        "round_trip_time": 22.33328866958618,
+        "response_time": 0.22693395614624023,
+        "context_time": 0.0,
+        "citation_count": 2,
+        "search_results_count": 0,
+        "thread_id": "thread_aVZIVkobohsIPJDweWaM1Rcq",
+        "run_id": "run_OsTZTt3KiYd1O5fMasxon9zb",
+        "run_status": "completed",
+        "vector_store_mode": true
+      },
+      {
+        "iteration": 2,
+        "scenario": "vector_store_baseline",
+        "scenario_description": "Assistants API with file_search tool (vector store baseline)",
+        "success": true,
+        "api_time": 16.313649892807007,
+        "total_time": 17.349397897720337,
+        "round_trip_time": 17.349397897720337,
+        "response_time": 0.22441458702087402,
+        "context_time": 0.0,
+        "citation_count": 7,
+        "search_results_count": 0,
+        "thread_id": "thread_YqRuiKnix9269uOU87a9r9sZ",
+        "run_id": "run_Cr89HwfsjAhv1j1ElLmp6tFz",
+        "run_status": "completed",
+        "vector_store_mode": true
+      },
+      {
+        "iteration": 3,
+        "scenario": "vector_store_baseline",
+        "scenario_description": "Assistants API with file_search tool (vector store baseline)",
+        "success": true,
+        "api_time": 10.132032632827759,
+        "total_time": 11.047918558120728,
+        "round_trip_time": 11.047918558120728,
+        "response_time": 0.23074960708618164,
+        "context_time": 0.0,
+        "citation_count": 0,
+        "search_results_count": 0,
+        "thread_id": "thread_gY4LuQThu2fQw8JPWj7LwAKK",
+        "run_id": "run_AkInZngt50CkH8nHWBjPYqnL",
+        "run_status": "completed",
+        "vector_store_mode": true
+      }
+    ]
+  }
+}

@@ -4,6 +4,20 @@
 
 Production-grade performance comparison framework for Azure AI Foundry Agents API vs Azure OpenAI Assistants API with comprehensive telemetry, metrics collection, timing analysis, and AI-powered visualization capabilities. Supports dual API testing with unified OpenTelemetry instrumentation and Azure Monitor integration.
 
+**Recent Major Updates (September 2025):**
+- Simplified test harnesses: removed over-engineered delays, polling configurations, and redundant flags
+- Enhanced analysis agent with explicit comparative visualization requirements  
+- Fixed citation extraction using SDK-native annotation patterns
+- Unified configuration using only essential environment variables
+- Modernized code patterns: direct property access, SDK helper usage, simplified configuration
+
+### Code Modernization Guidelines (Post-Cleanup)
+- **Avoid Intermediate Variables**: Use direct property access instead of creating temporary variables
+- **Leverage SDK Helpers**: Use built-in properties like `msg.text_messages` and `msg.file_citation_annotations`
+- **Simple Configuration**: Boolean environment variable parsing should be direct, not defensive
+- **Remove Debug Code**: Eliminate print statements and debug logging that adds noise
+- **Unified Patterns**: Both test harnesses should follow identical implementation patterns
+
 ## Project Structure
 
 ### Current Architecture
@@ -11,9 +25,9 @@ Production-grade performance comparison framework for Azure AI Foundry Agents AP
 python-ai-testing/
 ├── src/                          # Main orchestrators and test implementations
 │   ├── run_comparison.py         # Primary orchestrator for API comparison
-│   ├── azure_foundry_agents_test.py   # AI Foundry Agents API test harness
-│   ├── azure_openai_assistants_test.py # Azure OpenAI Assistants API test harness
-│   └── analysis_agent.py         # Result analysis and report generation
+│   ├── azure_foundry_agents_test.py   # AI Foundry Agents API test harness (simplified)
+│   ├── azure_openai_assistants_test.py # Azure OpenAI Assistants API test harness (simplified)
+│   └── analysis_agent.py         # Result analysis and report generation (enhanced prompts)
 ├── telemetry/                    # Observability and metrics
 │   └── otel_config.py           # OpenTelemetry setup, metric instruments, Azure Monitor
 ├── docs/                         # Documentation
@@ -64,16 +78,24 @@ python src/run_comparison.py
 
 ### Required Variables (tests will fail without these)
 - **Core Foundry**: `AI_FOUNDRY_PROJECT_ENDPOINT`, `AI_FOUNDRY_PROJECT_NAME`, `AZURE_SUBSCRIPTION_ID`, `AZURE_RESOURCE_GROUP`
-- **Azure OpenAI**: `AZURE_OPENAI_ENDPOINT`, `AZURE_OPENAI_API_KEY`
-- **OpenAI Assistants**: `OPENAI_API_KEY`, `OPENAI_API_BASE`, `OPENAI_API_VERSION`
+- **Azure OpenAI**: `AZURE_OPENAI_ENDPOINT`, `AZURE_OPENAI_API_KEY`, `AZURE_OPENAI_API_VERSION`
+
+### Essential Configuration Variables  
+- **Test Configuration**: `TEST_ITERATIONS` (default: 10), `TEST_PROMPT` (default: Power Platform licensing question)
+- **Scenario Control**: `AGENTS_VECTOR_STORE_BASELINE`, `ASSISTANTS_VECTOR_STORE_BASELINE` (true=FILE_SEARCH_BASELINE, false=AZURE_AI_SEARCH_RAG)
+- **Model Deployments**: `AGENTS_MODEL_DEPLOYMENT`, `ASSISTANTS_MODEL_DEPLOYMENT`, `ANALYSIS_AGENT_MODEL_DEPLOYMENT`
 
 ### Optional Variables
 - **Telemetry**: `APPLICATIONINSIGHTS_CONNECTION_STRING`, `OTLP_ENDPOINT`
-- **Debug/Tracing**: `OPENAI_EXPERIMENTAL_ENABLE_OPEN_TELEMETRY`, `AZURE_TRACING_GEN_AI_CONTENT_RECORDING_ENABLED` (keep false in production)
-- **Scenario Control**: `AGENTS_VECTOR_STORE_BASELINE`, `ASSISTANTS_VECTOR_STORE_BASELINE` (default: false)
-- **Test Configuration**: `TEST_ITERATIONS`, `TEST_ITERATION_DELAY_SECONDS`, `TEST_PROMPT`
-- **Azure AI Search**: `AZURE_SEARCH_ENDPOINT`, `AZURE_SEARCH_KEY`, `AZURE_SEARCH_INDEX_NAME`
-- **Analysis Agent**: `ANALYSIS_AGENT_ENABLE`, `ANALYSIS_AGENT_MAX_CHARTS`, `ANALYSIS_AGENT_REQUIRE_PLAN`, `ANALYSIS_AGENT_MODEL_DEPLOYMENT`
+- **Content Capture**: `OTEL_INSTRUMENTATION_GENAI_CAPTURE_MESSAGE_CONTENT` (enabled for Azure AI Foundry tracing UI)
+- **Azure AI Search**: `AZURE_SEARCH_ENDPOINT`, `AZURE_SEARCH_KEY`, `AZURE_SEARCH_INDEX_NAME`, `AZURE_EMBEDDING_DEPLOYMENT`
+- **Analysis Agent**: `ANALYSIS_AGENT_ENABLE` (default: true), `ANALYSIS_AGENT_MAX_CHARTS` (default: 6)
+
+### Recently Removed/Deprecated Variables
+- **Polling Configuration**: `*_MANUAL_POLLING`, `*_POLL_INTERVAL_SECONDS` - now unified to simple 1-second polling
+- **Rate Limiting**: `*_RATE_LIMIT_RETRIES` - simplified error handling
+- **Iteration Delays**: `TEST_ITERATION_DELAY_SECONDS` - removed for faster execution
+- **Force Flags**: `FORCE_FILE_SEARCH` - scenario determination now based on vector store baseline flags only
 
 ## Timing Measurements & Performance Analysis
 
@@ -110,6 +132,21 @@ response_start = time.time()
 # ... retrieve messages ...
 total_time = time.time() - start_time       # Total time ends
 ```
+
+### Simplified Polling Implementation (Recent Update)
+```python
+# Both APIs now use unified simple polling (no more complex configuration)
+while run.status in ["queued", "in_progress"]:
+    time.sleep(1)  # Simple 1-second polling
+    run = client.get_run(thread_id=thread_id, run_id=run.id)
+```
+
+### Code Simplification Patterns (Recent Cleanup)
+- **Direct Property Access**: Use `msg.file_citation_annotations` instead of creating intermediate variables
+- **Eliminate Unnecessary Variables**: Access object properties directly rather than storing in temporary variables
+- **SDK Helper Properties**: Leverage built-in SDK helpers like `msg.text_messages` and `msg.file_citation_annotations`
+- **Streamlined Configuration**: Remove defensive variable parsing, use simple boolean checks
+- **Example**: `citation_count += len(msg.file_citation_annotations)` instead of creating citation lists
 
 ### Performance Insights
 - **Minimal Overhead**: When API Time ≈ Total Time, indicates efficient infrastructure
@@ -170,30 +207,43 @@ Main Entry Point: src/run_comparison.py
 🚀 AZURE AI FOUNDRY AGENTS API - Starting 10 iterations
 📋 Active Scenario: FILE_SEARCH_BASELINE
 📝 Description: Built-in file_search tool with vector store attachment...
-⚙️  Configuration: manual_polling=false, vector_store_mode=true
+⚙️  Configuration: vector_store_mode=true
 
 🚀 AZURE OPENAI ASSISTANTS API - Starting 10 iterations  
 📋 Active Scenario: vector_store_baseline
 📝 Description: Assistants API with file_search tool (vector store baseline)
-⚙️  Configuration: manual_polling=true, vector_store_mode=true
+⚙️  Configuration: vector_store_mode=true
 
 🏆 WINNER: Azure AI Foundry Agents API
    Reason: Faster response time (4.44s vs 6.86s)
 ```
 
-### Telemetry Best Practices
-- Import: `from telemetry import telemetry, create_performance_metrics`
-- Add new instruments in `telemetry/otel_config.py` only if strictly needed
-- Retain existing metric names to preserve historical dashboards
-- TelemetryConfig class has been removed - use performance metrics utilities instead
+### Citation Extraction Patterns (Critical for Accuracy)
+```python
+# Azure Foundry Agents - Use SDK helper properties
+citation_count += len(msg.file_citation_annotations)
 
-### Resource Cleanup
+# Azure OpenAI Assistants - Use annotation pattern from Microsoft docs
+if hasattr(message_content, 'annotations'):
+    for annotation in message_content.annotations:
+        if hasattr(annotation, 'file_citation') and annotation.file_citation:
+            citation_count += 1
+```
+
+### Telemetry & Performance Metrics
+- **Import Pattern**: `from telemetry import create_performance_metrics` OR use `SimpleTelemetry` class in each harness
+- **Standard Metrics**: `api_latency`, `requests_total`, `errors_total` (exact names preserve historical dashboards)
+- **Metric Recording**: Always include API labels: `{"api": "foundry_agents"}` or `{"api": "openai_assistants"}`
+- **TelemetryConfig**: Deprecated class removed in cleanup - use performance metrics utilities instead
+
+### Resource Cleanup Standards
 - Each harness `cleanup()` method deletes created assistants/agents
-- Ensure all new resources (threads, assistants) are properly disposed to avoid quota leaks
+- Ensure all new resources (threads, assistants) are properly disposed to avoid quota leaks  
 - Analysis agent automatically cleans up uploaded files and temporary agents
+- Always call cleanup in finally blocks for robust resource management
 
 ### Privacy & Security
-- Content tracing disabled by default - only enable `AZURE_TRACING_GEN_AI_CONTENT_RECORDING_ENABLED` for debugging in non-production
+- Content tracing disabled by default - only enable `OTEL_INSTRUMENTATION_GENAI_CAPTURE_MESSAGE_CONTENT` for debugging in non-production
 - `.env` excluded from git via `.gitignore`
 - Use `.env.example` as template for required environment variables
 - Analysis agent respects content recording settings and uses secure file upload patterns
@@ -221,9 +271,9 @@ Main Entry Point: src/run_comparison.py
 - **Statistical Annotations**: Include means, medians, 95th percentiles on charts
 - **Readability**: Minimum (12,8) figure size, appropriate font sizes, avoid text overlap
 
-## Troubleshooting
+## Troubleshooting & Debugging
 
-### Common Issues
+### Common Issues & Solutions
 - **Missing env vars**: Check console warnings in `main()` function of `run_comparison.py`
 - **Empty metrics**: Verify polling loop reached terminal status (not stuck in queued/in_progress)
 - **High variance**: Check network conditions; increase iterations if needed
@@ -232,21 +282,41 @@ Main Entry Point: src/run_comparison.py
 - **Data structure issues**: Both APIs must use "results" key for consistency in JSON output
 - **Missing charts**: Ensure both APIs appear in data structure for analysis agent processing
 
-### Test Execution
+### Test Execution Debugging
 - Tests run from project root directory
 - Results auto-generated in `results/run_YYYYMMDD_HHMMSS/` directories
 - JSON outputs include detailed performance metrics and timing data
+- Check individual harness logs for initialization or authentication failures
+- Verify proper file paths and Azure resource accessibility
 
 ## PR Guidelines for AI Agents
 
+When making changes to the codebase, follow these guidelines to maintain consistency and reliability:
+
+### Code Quality Standards
 - ✅ Preserve async/await patterns in test harnesses
-- ✅ Maintain polling logic for status transitions
-- ✅ Keep metric/span naming conventions unchanged
+- ✅ Maintain polling logic for status transitions (`['queued','in_progress','cancelling']`)
+- ✅ Keep metric/span naming conventions unchanged (preserves historical dashboards)
 - ✅ Ensure results artifacts still generate (JSON, logs)
 - ✅ Document any new scenarios in commit messages
 - ✅ Test both API harnesses for parity
-- ✅ When modifying analysis_agent.py, preserve environment variable controls and clear API labeling requirements
+
+### Analysis Agent Changes
+- ✅ When modifying `analysis_agent.py`, preserve environment variable controls and clear API labeling requirements
 - ✅ Test analysis agent chart generation with sample data before deploying prompt changes
+- ✅ Ensure charts clearly distinguish between "Azure AI Foundry Agents API" vs "Azure OpenAI Assistants API"
+
+### Modern Code Patterns
+- ✅ Follow simplified code patterns: direct property access, no unnecessary variables, leverage SDK helpers
+- ✅ Remove configuration complexity: use simple boolean flags, eliminate defensive parsing
+- ✅ Use standard citation extraction patterns documented above
+- ✅ Maintain unified timing implementation across both harnesses
+
+### Testing & Validation
+- ✅ Run both harnesses independently to verify scenario parity
+- ✅ Check that telemetry spans and metrics are properly recorded
+- ✅ Validate that analysis agent can process output from both APIs
+- ✅ Ensure resource cleanup works correctly to avoid quota leaks
 
 ## Architecture Notes
 
@@ -254,12 +324,52 @@ This is a **dual API comparison framework** - not a RAG/vector store testing sys
 
 ### Key Design Decisions
 - **Mirror Architecture**: Both test harnesses implement identical interfaces for fair comparison
-- **Polling Parity**: Status polling loops use exact same ['queued','in_progress','cancelling'] states
+- **Polling Parity**: Status polling loops use exact same `['queued','in_progress','cancelling']` states
 - **Telemetry Consistency**: OpenTelemetry spans/metrics use standardized naming for cross-API comparison
 - **AI-Generated Analysis**: Uses Azure AI Foundry Code Interpreter for flexible, non-deterministic visualization
 - **Environment-Driven Configuration**: All behaviors controlled via environment variables for reproducible testing
 - **Timing Precision**: Separate API Time vs Total Time measurements provide granular performance insights
 - **Data Structure Standardization**: Both APIs use "results" key format for reliable analysis agent processing
+- **Code Simplification**: Direct property access, no intermediate variables, leverage SDK built-in helpers
 - **Dead Code Maintenance**: Regular Vulture analysis ensures clean, maintainable codebase
+
+### Telemetry & Instrumentation
+- **OpenTelemetry**: Unified tracing and metrics across both APIs with Azure Monitor integration
+- **SimpleTelemetry**: Inlined telemetry setup in each test harness for customer sharing
+- **Metric Naming**: Standardized instrument names (`api_latency`, `requests_total`, `errors_total`)
+- **Content Capture**: Disabled by default for PII protection, configurable via `OTEL_INSTRUMENTATION_GENAI_CAPTURE_MESSAGE_CONTENT`
+
+### Citation Extraction Patterns (Critical Implementation)
+```python
+# Azure Foundry Agents - Use SDK helper properties
+citation_count += len(msg.file_citation_annotations)
+
+# Azure OpenAI Assistants - Use annotation pattern from Microsoft docs
+if hasattr(message_content, 'annotations'):
+    for annotation in message_content.annotations:
+        if hasattr(annotation, 'file_citation') and annotation.file_citation:
+            citation_count += 1
+```
+
+### Timing Implementation Standards
+```python
+# Standard timing pattern used in both harnesses
+start_time = time.time()                    # Total time starts
+# ... context retrieval if needed ...
+api_start = time.time()                     # API time starts
+# ... create thread, send message, poll status ...
+api_time = time.time() - api_start          # API time ends
+response_start = time.time()
+# ... retrieve messages ...
+total_time = time.time() - start_time       # Total time ends
+```
+
+### Polling Implementation (Unified)
+```python
+# Both APIs use identical simple polling
+while run.status in ["queued", "in_progress"]:
+    time.sleep(1)  # Simple 1-second polling
+    run = client.get_run(thread_id=thread_id, run_id=run.id)
+```
 
 For questions about Azure permissions, CI/CD setup, or extending functionality, reference the specific section above or check the README.md in the docs/ directory.

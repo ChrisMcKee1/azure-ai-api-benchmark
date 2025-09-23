@@ -48,6 +48,9 @@ Both APIs support advanced RAG scenarios using either built-in vector stores or 
 - **Unified Telemetry**: OpenTelemetry + Azure Monitor integration with standardized spans and metrics
 - **Production Patterns**: Manual polling, rate limiting, error handling, and resource cleanup
 - **Scenario Parity**: Equivalent test scenarios across both APIs with identical tool configurations
+- **Simplified Configuration**: Only essential environment variables for production-ready deployments
+- **Direct Property Access**: Modern Python patterns with SDK helper properties
+- **Enhanced Analysis Agent**: AI-powered comparative visualizations with explicit API labeling
 - **Data Structure Consistency**: Standardized "results" key format for reliable analysis
 
 ## Configuration
@@ -56,10 +59,9 @@ See `.env.example` for all available environment variables. Key settings:
 
 | Variable | Description | Default |
 |----------|-------------|---------|
-| `AGENTS_VECTOR_STORE_BASELINE` | Use built-in file_search tool | `false` |
-| `ASSISTANTS_VECTOR_STORE_BASELINE` | Use built-in file_search tool | `false` |
-| `TEST_ITERATIONS` | Number of test iterations | `10` |
-| `AGENTS_MANUAL_POLLING` | Explicit polling vs shortcuts | `false` |
+| `AGENTS_VECTOR_STORE_BASELINE` | Use built-in file_search tool | `true` |
+| `ASSISTANTS_VECTOR_STORE_BASELINE` | Use built-in file_search tool | `true` |
+| `TEST_ITERATIONS` | Number of test iterations | `3` |
 | `ANALYSIS_AGENT_ENABLE` | Enable AI-powered chart generation | `true` |
 | `ANALYSIS_AGENT_MAX_CHARTS` | Limit chart generation count | `6` |
 
@@ -108,7 +110,7 @@ Charts clearly distinguish between "Azure AI Foundry Agents API" and "Azure Open
 
 ## Requirements
 
-- Python 3.8+
+- Python 3.12+
 - Azure AI Foundry project
 - Azure OpenAI resource
 - Azure AI Search service (for RAG scenarios)
@@ -116,10 +118,12 @@ Charts clearly distinguish between "Azure AI Foundry Agents API" and "Azure Open
 
 ## Contributing
 
-This is a production comparison framework. Ensure:
+This is a production comparison framework following modern code patterns. Ensure:
 
 - No credentials in code
-- Dead code analysis with Vulture (no dead code at 80%+ confidence)
+- Direct property access instead of unnecessary intermediate variables
+- Use SDK helper properties like `msg.file_citation_annotations`
+- Simple boolean environment variable parsing
 - Environment variable validation
 - Comprehensive error handling
 - Both APIs use "results" key in data structures for consistency

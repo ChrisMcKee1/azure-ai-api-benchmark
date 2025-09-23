@@ -60,12 +60,12 @@ def load_environment_variables():
         env_path = Path('.env')
         if env_path.exists():
             load_dotenv(env_path)
-            print(f"✅ Loaded environment variables from {env_path}")
+            print(f"Loaded environment variables from {env_path}")
         else:
             load_dotenv()
-            print("✅ Loaded environment variables from .env file")
+            print("Loaded environment variables from .env file")
     except ImportError:
-        print("⚠️  python-dotenv not available, using system environment variables only")
+        print("python-dotenv not available, using system environment variables only")
 
 
 def get_env_vars():
@@ -275,35 +275,18 @@ class SimpleAzureAISearchRAG:
 # =============================================================================
 
 class AzureOpenAIAssistantsTest:
-    """
-    Azure OpenAI Assistants API RAG Test Harness
-
-    Tests Assistants API performance and citation quality with RAG scenarios.
-    Provides one-to-one scenario parity with Azure AI Foundry Agents API test harness.
+    """Azure OpenAI Assistants API RAG Test Harness
 
     SCENARIOS TESTED:
     =================
 
     1. Vector Store Baseline Scenario (file_search tool):
-       - What: Assistants API with built-in file_search tool (documents pre-attached to vector store)
-       - How: Uses assistant.tools=[{"type": "file_search"}] with vector_store attached
-       - Unique: Tests the Assistants API's native file search capability with pre-indexed documents
+       - What: Assistants API with built-in file_search tool
        - Mode: ASSISTANTS_VECTOR_STORE_BASELINE=true
 
     2. Azure AI Search RAG Scenario (external retrieval):
        - What: Assistants API with external Azure AI Search for document retrieval
-       - How: Retrieves context using Azure AI Search hybrid search, then sends enriched prompt to assistant
-       - Unique: Tests external RAG pattern integration with Assistants API for dynamic document search
        - Mode: ASSISTANTS_VECTOR_STORE_BASELINE=false (default)
-
-    CONFIGURATION PARITY:
-    ====================
-    Mirrored flags for apples-to-apples comparison against Foundry Agents:
-      - ASSISTANTS_MANUAL_POLLING=true -> explicit thread/run polling loop (default implicit)
-      - ASSISTANTS_VECTOR_STORE_BASELINE=true -> use file_search tool instead of Azure AI Search
-      - ASSISTANTS_POLL_INTERVAL_SECONDS (default 1) -> polling cadence for run status
-      - ASSISTANTS_RATE_LIMIT_RETRIES (default 2) -> retry attempts for rate limit handling
-      - TEST_ITERATION_DELAY_SECONDS (default 2) -> delay between test iterations
     """
 
     def __init__(self):
@@ -319,20 +302,21 @@ class AzureOpenAIAssistantsTest:
         self.client = None
         self.assistant = None
         self.search_rag = None
+        self.uploaded_file = None
+        self.vector_store = None
 
-        # Test configuration
-        self.iteration_delay = float(os.getenv("TEST_ITERATION_DELAY_SECONDS", "2"))  # unified delay apples-to-apples
+        # Simple test configuration
         self.iterations = int(os.getenv('TEST_ITERATIONS', '10'))
         self.test_prompt = os.getenv(
             'TEST_PROMPT',
             'What are the key licensing considerations for Power Platform?'
         )
+        
+        # File path for vector store scenario
+        self.file_path = 'Power-Platform-Licensing-Guide-September-2025-PUB-V2.pdf'
 
-        # Parity flags (subset for comparison symmetry)
-        self.manual_polling = os.getenv("ASSISTANTS_MANUAL_POLLING", "false").lower() == "true"
+        # Scenario configuration - simple boolean
         self.vector_store_mode = os.getenv("ASSISTANTS_VECTOR_STORE_BASELINE", "false").lower() == "true"
-        self.poll_interval = float(os.getenv("ASSISTANTS_POLL_INTERVAL_SECONDS", "1"))
-        self.retry_limit = int(os.getenv("ASSISTANTS_RATE_LIMIT_RETRIES", "2"))
 
     async def initialize(self) -> bool:
         """Initialize Azure OpenAI client and create assistant"""
@@ -341,7 +325,7 @@ class AzureOpenAIAssistantsTest:
                 # Initialize Azure OpenAI client
                 azure_openai_endpoint = self.env_vars.get("AZURE_OPENAI_ENDPOINT")
                 azure_openai_api_key = self.env_vars.get("AZURE_OPENAI_API_KEY")
-                api_version = self.env_vars.get("AZURE_OPENAI_API_VERSION", "2024-10-01-preview")
+                api_version = self.env_vars.get("AZURE_OPENAI_API_VERSION", "2024-05-01-preview")
 
                 if not azure_openai_endpoint:
                     raise ValueError("Missing AZURE_OPENAI_ENDPOINT")
@@ -391,13 +375,36 @@ class AzureOpenAIAssistantsTest:
                     "model": model_deployment,
                     "name": "powerplatform-assistants-rag-test",
                     "instructions": """You are a helpful AI assistant specializing in Microsoft Power Platform.
-                    Use the provided context to answer questions accurately with proper citations."""
+                    Use the provided context and file_search tool to answer questions accurately with proper citations about Power Platform licensing and features."""
                 }
 
-                # Add file_search tool for vector store baseline scenario
+                # Add file_search tool and vector store for vector store baseline scenario
                 if self.vector_store_mode:
+                    logger.info("Vector store mode enabled - uploading file and creating vector store")
+                    
+                    # Check if file exists
+                    if not os.path.exists(self.file_path):
+                        raise FileNotFoundError(f"File not found: {self.file_path}")
+                    
+                    # Upload the file
+                    logger.info(f"Uploading file: {self.file_path}")
+                    with open(self.file_path, "rb") as f:
+                        self.uploaded_file = await self.client.files.create(
+                            file=f, 
+                            purpose="assistants"
+                        )
+                    logger.info(f"Uploaded file, file ID: {self.uploaded_file.id}")
+                    
+                    # For SDK versions that don't support direct vector store creation,
+                    # we'll attach the file to the assistant's tool_resources
+                    logger.info("Configuring assistant with file_search tool and uploaded file")
+                    
+                    # Add file_search tool and file attachment to assistant configuration
                     assistant_config["tools"] = [{"type": "file_search"}]
-                    logger.info("Assistant configured with file_search tool for vector store baseline")
+                    # Note: In some SDK versions, files are attached via tool_resources or message attachments
+                    # We'll use message attachments in the test methods instead
+                    
+                    logger.info("Assistant configured with file_search tool - files will be attached via message attachments")
                 else:
                     logger.info("Assistant configured without file_search tool for Azure AI Search RAG scenario")
 
@@ -407,8 +414,12 @@ class AzureOpenAIAssistantsTest:
                 span.set_attribute("assistant.model", model_deployment)
                 span.set_attribute("assistant.vector_store_mode", self.vector_store_mode)
                 span.set_attribute("assistant.has_file_search", self.vector_store_mode)
+                if self.vector_store_mode and self.uploaded_file:
+                    span.set_attribute("assistant.uploaded_file_id", self.uploaded_file.id)
 
                 logger.info(f"OpenAI Assistants API initialized. Assistant ID: {self.assistant.id}, Vector Store Mode: {self.vector_store_mode}")
+                if self.vector_store_mode:
+                    logger.info(f"File uploaded for attachment: {self.file_path} (ID: {self.uploaded_file.id})")
                 return True
 
         except Exception as e:
@@ -445,10 +456,28 @@ class AzureOpenAIAssistantsTest:
                 # Simple prompt (file_search tool will handle retrieval)
                 prompt = self.test_prompt
 
-                # Create thread and run with file_search enabled
-                api_start = time.time()
-
+                # Create thread before timing (setup phase)
                 thread = await self.client.beta.threads.create()
+
+                # Send message with file attachment for file_search (setup phase - not part of AI processing)
+                if self.uploaded_file:
+                    await self.client.beta.threads.messages.create(
+                        thread_id=thread.id,
+                        role="user",
+                        content=prompt,
+                        attachments=[
+                            {"file_id": self.uploaded_file.id, "tools": [{"type": "file_search"}]}
+                        ]
+                    )
+                else:
+                    await self.client.beta.threads.messages.create(
+                        thread_id=thread.id,
+                        role="user",
+                        content=prompt
+                    )
+
+                # Start timing for AI processing only (run creation → completion)
+                api_start = time.time()
 
                 # Run with file_search tool (if assistant configured with it)
                 run = await self.client.beta.threads.runs.create(
@@ -460,7 +489,7 @@ class AzureOpenAIAssistantsTest:
 
                 # Poll for completion
                 while run.status in ['queued', 'in_progress', 'cancelling']:
-                    await asyncio.sleep(self.poll_interval)
+                    await asyncio.sleep(1)  # Simple 1-second polling
                     run = await self.client.beta.threads.runs.retrieve(
                         thread_id=thread.id,
                         run_id=run.id
@@ -510,7 +539,6 @@ class AzureOpenAIAssistantsTest:
                     "thread_id": thread.id,
                     "run_id": run.id,
                     "run_status": run.status,
-                    "manual_polling": self.manual_polling,
                     "vector_store_mode": self.vector_store_mode
                 }
 
@@ -550,10 +578,18 @@ Question: {self.test_prompt}
 
 Please provide citations for your answer."""
 
-                # Create thread and run
-                api_start = time.time()
-
+                # Create thread before timing (setup phase)
                 thread = await self.client.beta.threads.create()
+
+                # Send message with context (setup phase - not part of AI processing)
+                await self.client.beta.threads.messages.create(
+                    thread_id=thread.id,
+                    role="user",
+                    content=enhanced_prompt
+                )
+
+                # Start timing for AI processing only (run creation → completion)
+                api_start = time.time()
 
                 # Run without file_search tool (using external retrieval)
                 run = await self.client.beta.threads.runs.create(
@@ -565,7 +601,7 @@ Please provide citations for your answer."""
 
                 # Poll for completion
                 while run.status in ['queued', 'in_progress', 'cancelling']:
-                    await asyncio.sleep(self.poll_interval if self.manual_polling else 1)
+                    await asyncio.sleep(1)  # Simple 1-second polling
                     run = await self.client.beta.threads.runs.retrieve(
                         thread_id=thread.id,
                         run_id=run.id
@@ -615,7 +651,6 @@ Please provide citations for your answer."""
                     "thread_id": thread.id,
                     "run_id": run.id,
                     "run_status": run.status,
-                    "manual_polling": self.manual_polling,
                     "vector_store_mode": self.vector_store_mode
                 }
 
@@ -626,7 +661,8 @@ Please provide citations for your answer."""
         """
         Helper method to extract response content and count citations.
 
-        Uses consistent citation counting logic to match Foundry Agents test harness.
+        Uses official OpenAI SDK annotation pattern from Microsoft documentation.
+        This ensures accurate citation counting from file_search tool.
 
         Returns:
             tuple: (response_content, citation_count)
@@ -645,10 +681,14 @@ Please provide citations for your answer."""
                             message_content = content_block.text
                             processed_content = message_content.value
                             response_content += processed_content
-
-        # Apply consistent citation counting logic (matches Foundry Agents test)
-        # Simple citation counting from content - same as azure_foundry_agents_test.py line ~550
-        citation_count = response_content.count('[') + response_content.count('Source:')
+                            
+                            # Use official SDK annotation pattern from Microsoft documentation
+                            # Count file_citation annotations (created by file_search tool)
+                            if hasattr(message_content, 'annotations'):
+                                for annotation in message_content.annotations:
+                                    # Count file citations specifically (as per MS docs)
+                                    if hasattr(annotation, 'file_citation') and annotation.file_citation:
+                                        citation_count += 1
 
         return response_content, citation_count
 
@@ -695,10 +735,10 @@ Please provide citations for your answer."""
             else "Assistants API with Azure AI Search external retrieval"
         )
 
-        print(f"🚀 AZURE OPENAI ASSISTANTS API - Starting {self.iterations} iterations")
-        print(f"📋 Active Scenario: {scenario}")
-        print(f"📝 Description: {scenario_description}")
-        print(f"⚙️  Configuration: manual_polling={self.manual_polling}, vector_store_mode={self.vector_store_mode}")
+        print(f"AZURE OPENAI ASSISTANTS API - Starting {self.iterations} iterations")
+        print(f"Active Scenario: {scenario}")
+        print(f"Description: {scenario_description}")
+        print(f"Configuration: vector_store_mode={self.vector_store_mode}")
         print("=" * 80)
 
         logger.info(f"Starting OpenAI Assistants API tests - {self.iterations} iterations")
@@ -708,11 +748,7 @@ Please provide citations for your answer."""
         for i in range(self.iterations):
             logger.info(f"Running iteration {i+1}/{self.iterations} ({scenario})")
             result = await self.run_single_test(i+1)
-            results.append(result)
-
-            # Brief delay between iterations to avoid rate limits
-            if i < self.iterations - 1:
-                await asyncio.sleep(self.iteration_delay)  # unified for fair comparison
+            results.append(result)  # unified for fair comparison
 
         # Calculate summary statistics
         successful_results = [r for r in results if r["success"]]
@@ -744,12 +780,21 @@ Please provide citations for your answer."""
             if self.assistant and self.client:
                 await self.client.beta.assistants.delete(self.assistant.id)
                 logger.info(f"Cleaned up assistant: {self.assistant.id}")
+        except Exception as e:
+            logger.error(f"Error during assistant cleanup: {e}")
+            
+        try:
+            if self.vector_store_mode and self.uploaded_file and self.client:
+                await self.client.files.delete(self.uploaded_file.id)
+                logger.info(f"Cleaned up uploaded file: {self.uploaded_file.id}")
+        except Exception as e:
+            logger.error(f"Error during file cleanup: {e}")
 
+        try:
             if self.client:
                 await self.client.close()
-
         except Exception as e:
-            logger.error(f"Error during cleanup: {e}")
+            logger.error(f"Error during client cleanup: {e}")
 
 
 # =============================================================================
@@ -758,7 +803,7 @@ Please provide citations for your answer."""
 
 async def main():
     """Main entry point for OpenAI Assistants API testing"""
-    print("🎯 AZURE OPENAI ASSISTANTS API RAG TEST")
+    print("AZURE OPENAI ASSISTANTS API RAG TEST")
     print("=" * 50)
 
     test_harness = AzureOpenAIAssistantsTest()
@@ -766,30 +811,35 @@ async def main():
     try:
         # Initialize
         if not await test_harness.initialize():
-            print("❌ Initialization failed")
+            print("Initialization failed")
             return None
 
         # Run tests
         results = await test_harness.run_tests()
 
         # Display results
-        print("\n📊 TEST RESULTS:")
+        print("\nTEST RESULTS:")
         print(f"   Success Rate: {results['success_rate']:.1f}%")
         print(f"   Avg API Time: {results['average_api_time']:.2f}s")
         print(f"   Avg Citations: {results['average_citations']:.1f}")
 
-        # Save results
+        # Save results to proper directory structure
         timestamp = datetime.now().strftime("%Y%m%d_%H%M%S")
-        results_file = f"openai_assistants_results_{timestamp}.json"
+        
+        # Create results directory for standalone runs
+        results_dir = os.path.join("results", f"run_{timestamp}")
+        os.makedirs(results_dir, exist_ok=True)
+        
+        results_file = os.path.join(results_dir, f"openai_assistants_results_{timestamp}.json")
 
         with open(results_file, 'w') as f:
             json.dump(results, f, indent=2)
 
-        print(f"📁 Results saved to: {results_file}")
+        print(f"Results saved to: {results_file}")
         return results
 
     except Exception as e:
-        print(f"❌ Test failed: {e}")
+        print(f"Test failed: {e}")
         return None
 
     finally:
