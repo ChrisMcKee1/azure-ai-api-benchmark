@@ -173,3 +173,4 @@ Recent updates follow modern Python patterns:
 - All credentials stored in `.env` (excluded from git)
 - Content capture disabled by default (PII protection)
 - Azure AD authentication supported as fallback
+
