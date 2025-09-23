@@ -6,13 +6,8 @@ Now with proper Azure AI Foundry tracing and Entra ID authentication
 
 import logging
 
-# Import Azure AI Foundry tracing configuration
-try:
-    from config.azure_ai_foundry_tracing import configure_azure_ai_foundry_tracing, get_tracer
-    AI_FOUNDRY_TRACING_AVAILABLE = True
-except ImportError:
-    AI_FOUNDRY_TRACING_AVAILABLE = False
-    print("Azure AI Foundry tracing configuration not available")
+# Azure AI Foundry tracing is handled individually in each test harness
+AI_FOUNDRY_TRACING_AVAILABLE = False  # Deprecated - handled per harness
 
 
 # Performance metrics creation utilities for test harnesses

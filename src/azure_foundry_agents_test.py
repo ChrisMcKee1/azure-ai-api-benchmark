@@ -30,8 +30,6 @@ from azure.identity import DefaultAzureCredential
 
 # Agents models
 from azure.ai.agents.models import (
-    AgentThreadCreationOptions,
-    ThreadMessageOptions,
     FileSearchTool,
     AgentsNamedToolChoice,
     FilePurpose,
